@@ -1,0 +1,179 @@
+"use client";
+
+import React from "react";
+import { ChevronRight, MapPin, FileText, AlertCircle } from "lucide-react";
+import { Application } from "@/types/application";
+import { CERTIFICATE_LABELS, STEP_LABELS } from "@/data/officers";
+
+interface ApplicationListProps {
+  applications: Application[];
+  selectedId?: string;
+  showEnglish: boolean;
+  onSelect: (app: Application) => void;
+}
+
+const STATUS_BADGE: Record<
+  Application["status"],
+  { kn: string; en: string; cls: string }
+> = {
+  pending: {
+    kn: "ಪರಿಶೀಲನೆ ಬಾಕಿ",
+    en: "Pending",
+    cls: "bg-slate-100 text-slate-700 border-slate-300",
+  },
+  in_progress: {
+    kn: "ಪ್ರಗತಿಯಲ್ಲಿದೆ",
+    en: "In Progress",
+    cls: "bg-sky-50 text-sky-800 border-sky-200",
+  },
+  returned: {
+    kn: "ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ",
+    en: "Returned",
+    cls: "bg-orange-50 text-orange-800 border-orange-200",
+  },
+  approved: {
+    kn: "ಅನುಮೋದಿತ",
+    en: "Approved",
+    cls: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  },
+  rejected: {
+    kn: "ತಿರಸ್ಕೃತ",
+    en: "Rejected",
+    cls: "bg-red-50 text-red-800 border-red-200",
+  },
+};
+
+export default function ApplicationList({
+  applications,
+  selectedId,
+  showEnglish,
+  onSelect,
+}: ApplicationListProps) {
+  if (applications.length === 0) {
+    return (
+      <div className="bg-white rounded-2xl border border-[#E5E0D5] p-10 text-center">
+        <FileText className="w-8 h-8 text-[#94A3B8] mx-auto mb-2" />
+        <p className="text-sm font-semibold text-[#334155]">
+          ಈ ಹುಡುಕಾಟಕ್ಕೆ ಯಾವುದೇ ಅರ್ಜಿಗಳು ಕಂಡುಬಂದಿಲ್ಲ
+        </p>
+        {showEnglish && (
+          <p className="text-xs text-[#64748B] mt-1">
+            No applications match the current filter.
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {applications.map((app) => {
+        const cert = CERTIFICATE_LABELS[app.certificateType];
+        const statusInfo = STATUS_BADGE[app.status];
+        const stepInfo = STEP_LABELS[app.currentStep - 1];
+        const isSelected = selectedId === app.id;
+
+        return (
+          <button
+            key={app.id}
+            type="button"
+            onClick={() => onSelect(app)}
+            className={`w-full text-left bg-white rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer ${
+              isSelected
+                ? "border-[#0F4C5C] ring-2 ring-[#0F4C5C]/20 shadow-sm"
+                : "border-[#E5E0D5] hover:border-[#0F4C5C]/60 hover:shadow-xs"
+            }`}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              {/* Left info */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-mono font-semibold text-[#0F4C5C] bg-[#0F4C5C]/8 px-2 py-0.5 rounded-md">
+                    {app.sakalaId}
+                  </span>
+                  <span
+                    className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${cert.color}`}
+                  >
+                    {cert.kn}
+                    {showEnglish && ` (${cert.en})`}
+                  </span>
+                  <span
+                    className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${statusInfo.cls}`}
+                  >
+                    {statusInfo.kn}
+                  </span>
+                  {app.step1.mismatchFlag && app.status !== "approved" && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                      <AlertCircle className="w-3 h-3" />
+                      ದಾಖಲೆ ಎಚ್ಚರಿಕೆ
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h3 className="text-base font-bold text-[#1C242B]">
+                    {app.applicantName}
+                  </h3>
+                  <span className="text-xs text-[#5C6670]">
+                    ತಂದೆ/ಪತಿ: {app.fatherOrSpouseName}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5C6670]">
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-[#0F4C5C]" />
+                    {app.village}, {app.hobli} ಹೋಬಳಿ
+                  </span>
+                  <span>ಉದ್ದೇಶ: {app.purposeKn}</span>
+                </div>
+              </div>
+
+              {/* Right: Step Progress & SLA */}
+              <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
+                <div className="text-right">
+                  <div className="text-xs font-bold text-[#1C242B]">
+                    ಹಂತ {app.currentStep}/4: {stepInfo.kn}
+                  </div>
+                  {app.status !== "approved" && app.status !== "rejected" && (
+                    <div
+                      className={`text-[11px] font-semibold mt-0.5 ${
+                        app.daysRemaining === 0
+                          ? "text-red-600"
+                          : app.daysRemaining <= 2
+                          ? "text-amber-700"
+                          : "text-[#64748B]"
+                      }`}
+                    >
+                      {app.daysRemaining === 0
+                        ? "ಸಕಾಲ ಗಡುವು ಇಂದೇ!"
+                        : `ಸಕಾಲ: ${app.daysRemaining} ದಿನ ಬಾಕಿ`}
+                    </div>
+                  )}
+                </div>
+
+                {/* 4-dot progress */}
+                <div className="flex items-center gap-1.5">
+                  {[1, 2, 3, 4].map((s) => (
+                    <span
+                      key={s}
+                      className={`h-2 rounded-full transition-all ${
+                        app.status === "approved"
+                          ? "w-5 bg-emerald-500"
+                          : s < app.currentStep
+                          ? "w-5 bg-[#0F4C5C]"
+                          : s === app.currentStep
+                          ? "w-7 bg-[#C85A17]"
+                          : "w-4 bg-[#E2DDD3]"
+                      }`}
+                    />
+                  ))}
+                  <ChevronRight className="w-4 h-4 text-[#64748B] ml-1" />
+                </div>
+              </div>
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
