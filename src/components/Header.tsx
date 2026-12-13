@@ -36,7 +36,7 @@ export default function Header({
 
   return (
     <header className="sticky top-0 z-30 bg-[#0F4C5C] text-white shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="w-full mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         {/* Brand */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -60,7 +60,7 @@ export default function Header({
         </div>
 
         {/* Evaluator Role Switcher + Actions */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 shrink-0">
           <div
             className="flex items-center gap-1 bg-white/10 border border-white/15 rounded-xl p-1"
             title={t("header.roleSwitcherTitle")}

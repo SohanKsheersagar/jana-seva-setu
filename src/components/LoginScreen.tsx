@@ -80,7 +80,7 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
 
   return (
     <div className="min-h-screen bg-[#F7F6F2] flex flex-col justify-center items-center px-4 py-8">
-      <div className="w-full max-w-4xl mb-3 flex justify-end">
+      <div className="w-full max-w-5xl mb-3 flex justify-end">
         <button
           type="button"
           onClick={toggleLang}
@@ -91,7 +91,7 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
         </button>
       </div>
 
-      <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-5 gap-6 items-stretch">
+      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-5 gap-6 items-stretch">
         <div className="lg:col-span-2 bg-[#0F4C5C] text-white rounded-2xl p-7 flex flex-col justify-between shadow-lg">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-xs font-medium mb-5">

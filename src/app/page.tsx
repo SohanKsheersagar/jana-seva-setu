@@ -295,7 +295,7 @@ export default function HomePage() {
         onLogout={handleLogout}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+      <main className="flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {globalError && (
           <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
             {globalError}
