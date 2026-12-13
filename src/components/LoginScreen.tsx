@@ -10,25 +10,25 @@ import {
   Loader2,
 } from "lucide-react";
 import { DEMO_ACCOUNTS } from "@/lib/constants";
-import { LanguageMode, OfficerUser } from "@/types/application";
+import { useTranslations } from "@/i18n/I18nProvider";
+import { OfficerUser } from "@/types/application";
 
 interface LoginScreenProps {
-  lang: LanguageMode;
-  onToggleLang: () => void;
   onLogin: (user: OfficerUser) => void;
 }
 
-export default function LoginScreen({
-  lang,
-  onToggleLang,
-  onLogin,
-}: LoginScreenProps) {
+const STEP_SUMMARY_KEYS = [
+  "login.step1Summary",
+  "login.step2Summary",
+  "login.step3Summary",
+] as const;
+
+export default function LoginScreen({ onLogin }: LoginScreenProps) {
+  const { isEn, toggleLang, t } = useTranslations();
   const [email, setEmail] = useState("caseworker@nadakacheri.gov.in");
   const [password, setPassword] = useState("seva2026");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-
-  const isEn = lang === "en";
 
   const performLogin = async (
     loginEmail: string,
@@ -51,20 +51,14 @@ export default function LoginScreen({
       if (!res.ok || !data.user) {
         setError(
           isEn
-            ? data.errorEn ||
-                "Incorrect email or password. Please use one of the demo accounts below."
-            : data.error ||
-                "ತಪ್ಪು ಇಮೇಲ್ ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್. ಕೆಳಗಿನ ಡೆಮೊ ಖಾತೆಗಳನ್ನು ಬಳಸಿ."
+            ? data.errorEn || t("login.errInvalidCreds")
+            : data.error || t("login.errInvalidCreds")
         );
         return;
       }
       onLogin(data.user);
     } catch {
-      setError(
-        isEn
-          ? "Could not connect to the server. Please try again."
-          : "ಸರ್ವರ್ ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
-      );
+      setError(t("login.errServer"));
     } finally {
       setLoading(false);
     }
@@ -74,19 +68,11 @@ export default function LoginScreen({
     e.preventDefault();
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !trimmedEmail.includes("@")) {
-      setError(
-        isEn
-          ? "Please enter a valid official email address."
-          : "ದಯವಿಟ್ಟು ಮಾನ್ಯ ಅಧಿಕೃತ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ."
-      );
+      setError(t("login.errInvalidEmail"));
       return;
     }
     if (!password) {
-      setError(
-        isEn
-          ? "Please enter your password (Demo: seva2026)."
-          : "ದಯವಿಟ್ಟು ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ (Demo: seva2026)."
-      );
+      setError(t("login.errMissingPassword"));
       return;
     }
     performLogin(trimmedEmail, password, false);
@@ -97,98 +83,60 @@ export default function LoginScreen({
       <div className="w-full max-w-4xl mb-3 flex justify-end">
         <button
           type="button"
-          onClick={onToggleLang}
+          onClick={toggleLang}
           className="h-9 px-3.5 rounded-xl bg-white border border-[#D4CFC4] text-xs font-semibold text-[#0F4C5C] inline-flex items-center gap-1.5 hover:border-[#0F4C5C] cursor-pointer"
         >
           <Languages className="w-3.5 h-3.5" />
-          <span>{isEn ? "ಕನ್ನಡಕ್ಕೆ ಬದಲಿಸಿ (Kannada)" : "ಕನ್ನಡ / English"}</span>
+          <span>{t("login.langToggle")}</span>
         </button>
       </div>
 
       <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-5 gap-6 items-stretch">
-        {/* Left: Department & Workflow Context */}
         <div className="lg:col-span-2 bg-[#0F4C5C] text-white rounded-2xl p-7 flex flex-col justify-between shadow-lg">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-xs font-medium mb-5">
               <ShieldCheck className="w-4 h-4 text-amber-300" />
-              <span>
-                {isEn
-                  ? "Karnataka Revenue Dept • Nadakacheri"
-                  : "ಕರ್ನಾಟಕ ಕಂದಾಯ ಇಲಾಖೆ • ನಾಡಕಚೇರಿ"}
-              </span>
+              <span>{t("brand.departmentShort")}</span>
             </div>
             <h1 className="text-3xl font-bold tracking-tight mb-1">
-              {isEn ? "JanaSeva Setu" : "ಜನಸೇವಾ ಸೇತು"}
+              {t("brand.name")}
             </h1>
             <p className="text-xs text-amber-200 font-medium mb-3">
-              {isEn
-                ? "Atalji Janasnehi Kendra"
-                : "ಅಟಲ್‌ಜಿ ಜನಸ್ನೇಹಿ ಕೇಂದ್ರ (Atalji Janasnehi Kendra)"}
+              {t("brand.subBrand")}
             </p>
             <p className="text-teal-100 text-sm leading-relaxed mb-6">
-              {isEn
-                ? "Kannada-first certificate verification workflow for Caseworkers, Village Accountants, and Tahsildars processing Income (21d), Caste & Income Form F (21d), and Residence (14d) certificates."
-                : "ವಿಷಯ ನಿರ್ವಾಹಕರು, ಗ್ರಾಮ ಆಡಳಿತಾಧಿಕಾರಿಗಳು (VA) ಮತ್ತು ತಹಶೀಲ್ದಾರ್‌ಗಳಿಗಾಗಿ ಆದಾಯ (21 ದಿನ), ಜಾತಿ-ಆದಾಯ Form F (21 ದಿನ) ಮತ್ತು ವಾಸಸ್ಥಳ (14 ದಿನ) ಪ್ರಮಾಣ ಪತ್ರ ಪರಿಶೀಲನಾ ವ್ಯವಸ್ಥೆ."}
+              {t("brand.tagline")}
             </p>
 
             <div className="space-y-3 text-xs text-teal-50/90 border-t border-white/15 pt-5">
-              <div className="flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-amber-400/20 text-amber-200 flex items-center justify-center font-bold shrink-0">
-                  1
-                </span>
-                <span>
-                  {isEn
-                    ? "Step 1 (Caseworker): Dynamic checklist + AI Document Scrutiny"
-                    : "ಹಂತ 1 (ವಿಷಯ ನಿರ್ವಾಹಕರು): ದಾಖಲೆ ಪರಿಶೀಲನೆ ಮತ್ತು AI ವ್ಯತ್ಯಾಸ ಪತ್ತೆ"}
-                </span>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-amber-400/20 text-amber-200 flex items-center justify-center font-bold shrink-0">
-                  2
-                </span>
-                <span>
-                  {isEn
-                    ? "Step 2 (VA): Kannada Voice-to-Report + Step 1 cross-check"
-                    : "ಹಂತ 2 (VA): ಕನ್ನಡ ಧ್ವನಿ-ವರದಿ ಮತ್ತು ಹಂತ 1ರ ಕ್ರಾಸ್-ಚೆಕ್"}
-                </span>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-amber-400/20 text-amber-200 flex items-center justify-center font-bold shrink-0">
-                  3
-                </span>
-                <span>
-                  {isEn
-                    ? "Step 3 (Tahsildar): 3-bullet AI Decision Brief & Human Final Call"
-                    : "ಹಂತ 3 (ತಹಶೀಲ್ದಾರ್): 3-ಅಂಶಗಳ AI ಸಾರಾಂಶ — ಅಂತಿಮ ನಿರ್ಧಾರ ಅಧಿಕಾರಿಯದ್ದೇ"}
-                </span>
-              </div>
+              {STEP_SUMMARY_KEYS.map((key, idx) => (
+                <div key={key} className="flex items-start gap-2.5">
+                  <span className="w-5 h-5 rounded-full bg-amber-400/20 text-amber-200 flex items-center justify-center font-bold shrink-0">
+                    {idx + 1}
+                  </span>
+                  <span>{t(key)}</span>
+                </div>
+              ))}
             </div>
           </div>
 
           <div className="mt-8 pt-4 border-t border-white/15 text-[11px] text-teal-200 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>JanaSeva Setu • Sakala SLA &amp; Postgres Audit Trail</span>
+            <span>{t("brand.footer")}</span>
           </div>
         </div>
 
-        {/* Right: Pre-filled Login Form + 1-Click Evaluator Accounts */}
         <div className="lg:col-span-3 bg-white rounded-2xl p-7 border border-[#E5E0D5] shadow-sm flex flex-col justify-between">
           <div>
             <h2 className="text-xl font-bold text-[#1C242B] mb-1">
-              {isEn
-                ? "Officer Sign In (Pre-filled Demo)"
-                : "ಅಧಿಕಾರಿ ಲಾಗಿನ್ (Officer Sign In)"}
+              {t("login.title")}
             </h2>
-            <p className="text-xs text-[#5C6670] mb-5">
-              {isEn
-                ? "Pre-filled credentials are ready below, or click any officer card to sign in instantly. You can also switch roles inside the header."
-                : "ಪರೀಕ್ಷಿಸಲು ಕೆಳಗಿನ ಯಾವುದೇ ಅಧಿಕಾರಿ ಖಾತೆಯನ್ನು ಒಂದೇ ಕ್ಲಿಕ್‌ನಲ್ಲಿ ಆಯ್ಕೆ ಮಾಡಬಹುದು. ಲಾಗಿನ್ ಆದ ನಂತರವೂ ಮೇಲ್ಭಾಗದ Role Switcher ಮೂಲಕ ಹುದ್ದೆ ಬದಲಿಸಬಹುದು."}
-            </p>
+            <p className="text-xs text-[#5C6670] mb-5">{t("login.subtitle")}</p>
 
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[#334155] mb-1.5">
-                  {isEn ? "Official Email" : "ಅಧಿಕೃತ ಇಮೇಲ್ (Official Email)"}
+                  {t("login.emailLabel")}
                 </label>
                 <input
                   type="email"
@@ -203,7 +151,7 @@ export default function LoginScreen({
 
               <div>
                 <label className="block text-xs font-semibold text-[#334155] mb-1.5">
-                  {isEn ? "Password (Demo: seva2026)" : "ಪಾಸ್‌ವರ್ಡ್ (Demo: seva2026)"}
+                  {t("login.passwordLabel")}
                 </label>
                 <input
                   type="password"
@@ -231,7 +179,7 @@ export default function LoginScreen({
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <>
-                    <span>{isEn ? "Sign In" : "ಪ್ರವೇಶಿಸಿ (Sign In)"}</span>
+                    <span>{t("login.submit")}</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
@@ -239,15 +187,10 @@ export default function LoginScreen({
             </form>
           </div>
 
-          {/* Visible Demo Credentials for Evaluators */}
           <div className="mt-6 pt-5 border-t border-[#EFECE6]">
             <p className="text-xs font-semibold text-[#475569] mb-2.5 flex items-center gap-1.5">
               <UserCheck className="w-3.5 h-3.5 text-[#0F4C5C]" />
-              <span>
-                {isEn
-                  ? "Demo Officer Accounts (Password: seva2026)"
-                  : "ಡೆಮೊ ಅಧಿಕಾರಿ ಖಾತೆಗಳು (Password: seva2026)"}
-              </span>
+              <span>{t("login.demoAccountsTitle")}</span>
             </p>
             <div className="grid grid-cols-1 gap-2">
               {DEMO_ACCOUNTS.map((acc) => (
@@ -273,7 +216,7 @@ export default function LoginScreen({
                     </div>
                   </div>
                   <span className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-[#0F4C5C]/10 text-[#0F4C5C] shrink-0">
-                    {isEn ? "Enter →" : "ಲಾಗಿನ್ →"}
+                    {t("login.enter")}
                   </span>
                 </button>
               ))}

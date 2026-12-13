@@ -1,0 +1,253 @@
+{
+  "brand": {
+    "name": "JanaSeva Setu",
+    "departmentBadge": "Karnataka Revenue • Nadakacheri",
+    "departmentShort": "Karnataka Revenue Dept • Nadakacheri",
+    "subBrand": "Atalji Janasnehi Kendra",
+    "tagline": "Kannada-first certificate verification workflow for Caseworkers, Village Accountants, and Tahsildars processing Income (21d), Caste & Income Form F (21d), and Residence (14d) certificates.",
+    "footer": "JanaSeva Setu • Sakala SLA & Postgres Audit Trail"
+  },
+  "header": {
+    "roleSwitcherTitle": "Switch officer role without logging out",
+    "roleShort": {
+      "CASEWORKER": "1. Caseworker",
+      "VA": "2. VA",
+      "TAHSILDAR": "3. Tahsildar"
+    },
+    "langToggle": "English (ಕನ್ನಡಕ್ಕೆ)",
+    "newApp": "New App",
+    "resetTitle": "Reset Demo Data",
+    "reset": "Reset",
+    "resetting": "Resetting...",
+    "logoutTitle": "Logout"
+  },
+  "login": {
+    "langToggle": "ಕನ್ನಡಕ್ಕೆ ಬದಲಿಸಿ (Kannada)",
+    "step1Summary": "Step 1 (Caseworker): Dynamic checklist + AI Document Scrutiny",
+    "step2Summary": "Step 2 (VA): Kannada Voice-to-Report + Step 1 cross-check",
+    "step3Summary": "Step 3 (Tahsildar): 3-bullet AI Decision Brief & Human Final Call",
+    "title": "Officer Sign In (Pre-filled Demo)",
+    "subtitle": "Pre-filled credentials are ready below, or click any officer card to sign in instantly. You can also switch roles inside the header.",
+    "emailLabel": "Official Email",
+    "passwordLabel": "Password (Demo: seva2026)",
+    "submit": "Sign In",
+    "demoAccountsTitle": "Demo Officer Accounts (Password: seva2026)",
+    "enter": "Enter →",
+    "errInvalidEmail": "Please enter a valid official email address.",
+    "errMissingPassword": "Please enter your password (Demo: seva2026).",
+    "errInvalidCreds": "Incorrect email or password. Please use one of the demo accounts below.",
+    "errServer": "Could not connect to the server. Please try again."
+  },
+  "dashboard": {
+    "urgentSla": "Urgent Sakala SLA",
+    "urgentSlaSub": "≤ 2 days left or flagged discrepancy",
+    "pendingMyAction": "Pending My Action (Step {step})",
+    "completedToday": "Completed Today",
+    "completedTodaySub": "Approved / Returned / Rejected today",
+    "attentionTitle": "Needs Attention First (Sakala SLA & Discrepancy Triage)",
+    "stepPendingFallback": "Step {step} pending",
+    "loadingApps": "Loading applications from PostgreSQL..."
+  },
+  "filters": {
+    "searchPlaceholder": "Search by RD number (RD0038...), Sakala ID, name, or taluk...",
+    "allTypes": "All Certificate Types",
+    "allSteps": "All Steps (1–3)",
+    "step1": "Step 1: Document Scrutiny",
+    "step2": "Step 2: Field Verification",
+    "step3": "Step 3: Tahsildar Decision",
+    "allStatuses": "All Statuses",
+    "pending": "Pending",
+    "urgent": "Urgent SLA / Mismatch",
+    "returned": "Returned",
+    "approved": "Approved",
+    "rejected": "Rejected"
+  },
+  "list": {
+    "empty": "No applications match the current filters.",
+    "discrepancyAlert": "Discrepancy Alert",
+    "fatherOrSpouse": "Father/Spouse:",
+    "stepProgress": "Step {step}/3: {label}"
+  },
+  "sla": {
+    "dayLeft": "{days} day left",
+    "daysLeft": "{days} days left",
+    "onTrack": "On Track ({daysText})",
+    "sakalaDays": "{days} days Sakala SLA",
+    "completed": "Completed"
+  },
+  "status": {
+    "PENDING": "Pending",
+    "RETURNED": "Returned",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected"
+  },
+  "certificates": {
+    "INCOME": "Income Certificate",
+    "CASTE_INCOME": "Caste & Income Certificate (Form F)",
+    "RESIDENCE": "Residence Certificate"
+  },
+  "steps": {
+    "1": {
+      "label": "Document Scrutiny",
+      "owner": "Caseworker"
+    },
+    "2": {
+      "label": "Field Verification",
+      "owner": "Village Accountant"
+    },
+    "3": {
+      "label": "Final Decision",
+      "owner": "Tahsildar"
+    }
+  },
+  "detail": {
+    "back": "Back to Dashboard",
+    "activeRole": "Active Role:",
+    "issuedCert": "Issued:",
+    "fatherOrSpouse": "Father/Spouse:",
+    "aadhaar": "Aadhaar:",
+    "rationCard": "Ration Card:",
+    "declaredIncome": "Declared Income:",
+    "category": "Category:",
+    "residenceYears": "Residence Years:",
+    "yearsUnit": "{years} years",
+    "purpose": "Purpose:",
+    "sakalaSla": "Sakala SLA:",
+    "stepLabel": "Step {step}",
+    "yourStep": "Your Step",
+    "activeBadge": "Active",
+    "guardrailDone": "Step {activeStep} is already completed (Read-only). Select Step {currentStep} to act.",
+    "guardrailFuture": "Application is currently at Step {currentStep}. Complete Step {currentStep} before acting here.",
+    "guardrailWrongRole": "Switch role to {owner} in the top header to act on Step {activeStep}.",
+    "toastAiApplied": "Applied AI draft into editable field",
+    "toastSaved": "Saved to Postgres & AuditLog updated",
+    "toastGps": "GPS coordinates captured",
+    "errSave": "Could not save changes.",
+    "errSaveNetwork": "Network error while saving.",
+    "errAi": "AI assist could not respond; try again.",
+    "errAiNetwork": "Network error contacting AI assistant."
+  },
+  "step1": {
+    "title": "Step 1: Document Scrutiny (Caseworker)",
+    "subtitle": "Verify masked documents against application metadata, run AI Document Check, then forward to VA or return to citizen.",
+    "docVerified": "Verified",
+    "docMismatch": "Mismatch",
+    "docUnclear": "Unclear",
+    "remarksLabel": "Caseworker Scrutiny Remarks",
+    "remarksPlaceholder": "Record discrepancy notes or verification summary...",
+    "saveDraft": "Save Draft",
+    "returnCitizen": "Return to Citizen",
+    "forwardToVa": "Forward to VA (Step 2)",
+    "errReturnRemarks": "Please enter scrutiny remarks explaining what the citizen needs to fix before returning.",
+    "defaultForwardRemark": "ದಾಖಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಗ್ರಾಮ ಆಡಳಿತಾಧಿಕಾರಿಗಳ ಸ್ಥಳ ಪರಿಶೀಲನೆಗೆ ಕಳುಹಿಸಲಾಗಿದೆ."
+  },
+  "step2": {
+    "title": "Step 2: Field Verification (Village Accountant)",
+    "subtitle": "Mobile-first field capture with Kannada voice input (kn-IN) and AI cross-check against Step 1.",
+    "step1Note": "Step 1 Caseworker Note:",
+    "visitDate": "Field Visit Date",
+    "locationTag": "Location / GPS Tag",
+    "gpsBtn": "GPS",
+    "witnessLabel": "Local Witness Name",
+    "witnessPlaceholder": "e.g., Basavaraju (Neighbor)",
+    "observedIncomeLabel": "Observed Annual Income (₹, if Income check)",
+    "observedIncomePlaceholder": "e.g., 85000 or 240000",
+    "observedStatusLabel": "Observed Ground Reality Summary",
+    "observedStatusPlaceholder": "e.g., Residing 8 yrs / Kirana shop income observed",
+    "roughNotesLabel": "Rough Field Notes (Kannada Voice kn-IN or Text / Kanglish)",
+    "stopListening": "Stop Listening",
+    "speakKannada": "Speak Kannada (kn-IN)",
+    "speechUnavailable": "Browser speech API unavailable here; type rough Kannada/Kanglish notes below and click AI Generate Report.",
+    "speechDenied": "Microphone permission denied — please type Kannada/Kanglish notes directly below.",
+    "speechNoMic": "No microphone detected — please type rough notes directly below.",
+    "speechStartFailed": "Voice recognition unavailable here — please type rough notes below.",
+    "roughNotesPlaceholder": "e.g., visited house, auto driver, annual income 1.2 lakh, witness Ramesh...",
+    "fieldReportLabel": "Formal Field Verification Report (ಸ್ಥಳ ಪರಿಶೀಲನಾ ವರದಿ)",
+    "fieldReportPlaceholder": "Click 'Generate Kannada Report & Cross-Check' in the AI panel or write directly...",
+    "saveNotes": "Save Notes",
+    "submitReport": "Submit Field Report to Tahsildar",
+    "errMissingNotes": "Please enter rough field notes or a formal field verification report before submitting.",
+    "errNegativeIncome": "Observed annual income cannot be negative.",
+    "defaultWitness": "ಸ್ಥಳೀಯ ಸಾಕ್ಷಿದಾರರು"
+  },
+  "step3": {
+    "title": "Step 3: Tahsildar Final Decision & Sign-off",
+    "subtitle": "Review Step 1 & Step 2 evidence, generate the 3-bullet AI Decision Brief, and make the final human call.",
+    "priorStep1": "Step 1 (Caseworker):",
+    "priorStep1Empty": "Not yet completed",
+    "discrepancyFlag": "Discrepancy Flagged",
+    "priorStep2": "Step 2 (VA Field Report):",
+    "priorStep2Empty": "Not yet submitted",
+    "observedIncome": "Observed Income:",
+    "remarksLabel": "Tahsildar Official Order Remarks",
+    "remarksPlaceholder": "Record official order reasoning...",
+    "noticeLabel": "Citizen Notice / Correction Draft (Editable)",
+    "draftReturnBtn": "Draft Return Notice",
+    "draftRejectBtn": "Draft Reject Notice",
+    "noticePlaceholder": "When returning or rejecting, AI auto-drafts a specific Kannada notice here for your review...",
+    "approveBtn": "Approve",
+    "returnBtn": "Return for Correction",
+    "confirmReturnBtn": "Confirm Return with Notice",
+    "rejectBtn": "Reject",
+    "confirmRejectBtn": "Confirm Rejection with Notice",
+    "aiNoticeHint": "AI drafted a Kannada notice above. Review/edit it, then click the confirm button again to finalize.",
+    "errReturnReason": "Please enter a return reason or citizen notice before returning.",
+    "errRejectReason": "Please enter a rejection reason or citizen notice before rejecting.",
+    "approvedBanner": "Approved — Certificate Issued: {certNo}",
+    "rejectedBanner": "Application Rejected"
+  },
+  "ai": {
+    "title": "AI Workflow Copilot",
+    "subtitle": "Context-aware across all AuditLog steps — officer decides",
+    "analyzing": "Analyzing...",
+    "btnStep1": "AI Document Check",
+    "btnStep2": "Generate Kannada Report & Cross-Check",
+    "btnStep3": "Generate 3-Bullet Decision Brief",
+    "geminiBadge": "Gemini ({model})",
+    "fallbackBadge": "Kannada Rule Fallback",
+    "applyDraft": "Apply Draft to Form"
+  },
+  "audit": {
+    "title": "Persistent Audit History",
+    "eventsCount": "{count} events",
+    "aiAssisted": "AI Assisted",
+    "roles": {
+      "CASEWORKER": "Caseworker",
+      "VA": "Village Accountant (VA)",
+      "TAHSILDAR": "Tahsildar",
+      "CITIZEN_DESK": "Atalji Janasnehi Desk",
+      "SYSTEM": "AI Assistant"
+    }
+  },
+  "newApp": {
+    "title": "Register Citizen Certificate Application",
+    "subtitle": "Auto-generates dynamic checklist & Sakala SLA deadline",
+    "serviceLabel": "Certificate Service",
+    "applicantNameLabel": "Applicant Name *",
+    "applicantNamePlaceholder": "e.g., Shivakumar M.",
+    "fatherNameLabel": "Father / Spouse Name",
+    "fatherNamePlaceholder": "e.g., Mallappa",
+    "talukDistrictLabel": "Taluk & District",
+    "villageLabel": "Village",
+    "mobileLabel": "Mobile",
+    "incomeLabel": "Declared Annual Income (₹)",
+    "casteLabel": "Caste / Category",
+    "residenceYearsLabel": "Years of Residence",
+    "purposeLabel": "Purpose",
+    "cancel": "Cancel",
+    "saving": "Saving...",
+    "submit": "Register Application",
+    "errName": "Please enter the applicant's name.",
+    "errIncome": "Please enter a valid non-negative annual income.",
+    "errCreate": "Could not register application."
+  },
+  "errors": {
+    "loadApps": "Failed to load applications.",
+    "loadAppsNetwork": "Network error loading applications.",
+    "switchRole": "Could not switch role. Please try again.",
+    "switchRoleNetwork": "Network error while switching role.",
+    "resetDemo": "Failed to reset demo data.",
+    "resetDemoNetwork": "Network error resetting demo data.",
+    "createApp": "Could not register application."
+  }
+}

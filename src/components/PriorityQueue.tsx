@@ -8,18 +8,14 @@ import {
   Flame,
   Search,
 } from "lucide-react";
-import {
-  ApplicationDTO,
-  CertificateType,
-  LanguageMode,
-  OfficerUser,
-} from "@/types/application";
-import { CERTIFICATE_META, ROLE_TO_STEP } from "@/lib/constants";
+import { ApplicationDTO, CertificateType, OfficerUser } from "@/types/application";
+import { ROLE_TO_STEP } from "@/lib/constants";
+import { formatSlaDays, getLocalizedAppDisplay } from "@/lib/localeDisplay";
+import { useTranslations } from "@/i18n/I18nProvider";
 
 interface PriorityQueueProps {
   applications: ApplicationDTO[];
   user: OfficerUser;
-  lang: LanguageMode;
   statusFilter: string;
   typeFilter: string;
   stepFilter: string;
@@ -42,10 +38,11 @@ function isSameDay(iso?: string | null): boolean {
   );
 }
 
+const CERT_TYPES: CertificateType[] = ["INCOME", "CASTE_INCOME", "RESIDENCE"];
+
 export default function PriorityQueue({
   applications,
   user,
-  lang,
   statusFilter,
   typeFilter,
   stepFilter,
@@ -56,7 +53,7 @@ export default function PriorityQueue({
   onSearchChange,
   onSelectApp,
 }: PriorityQueueProps) {
-  const isEn = lang === "en";
+  const { lang, isEn, t } = useTranslations();
   const myStep = ROLE_TO_STEP[user.role];
 
   const urgentApps = applications.filter(
@@ -81,7 +78,6 @@ export default function PriorityQueue({
     <div className="space-y-5">
       {/* Top 3 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        {/* KPI 1: Urgent SLA */}
         <button
           type="button"
           onClick={() => {
@@ -96,21 +92,16 @@ export default function PriorityQueue({
         >
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs font-bold text-red-800">
-              {isEn ? "Urgent Sakala SLA" : "ತುರ್ತು ಸಕಾಲ ಗಡುವು (Urgent SLA)"}
+              {t("dashboard.urgentSla")}
             </span>
             <AlertTriangle className="w-4 h-4 text-red-600" />
           </div>
-          <div className="text-2xl font-bold text-red-950">
-            {urgentApps.length}
-          </div>
+          <div className="text-2xl font-bold text-red-950">{urgentApps.length}</div>
           <div className="text-[11px] text-red-700 mt-0.5">
-            {isEn
-              ? "≤ 2 days left or flagged discrepancy"
-              : "≤ 2 ದಿನ ಬಾಕಿ ಅಥವಾ ದಾಖಲೆ ವ್ಯತ್ಯಾಸ"}
+            {t("dashboard.urgentSlaSub")}
           </div>
         </button>
 
-        {/* KPI 2: Pending My Action */}
         <button
           type="button"
           onClick={() => {
@@ -125,9 +116,7 @@ export default function PriorityQueue({
         >
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs font-bold text-[#0F4C5C]">
-              {isEn
-                ? `Pending My Action (Step ${myStep})`
-                : `ನನ್ನ ಹಂತದಲ್ಲಿ ಬಾಕಿ (ಹಂತ ${myStep})`}
+              {t("dashboard.pendingMyAction", { step: myStep })}
             </span>
             <ClipboardList className="w-4 h-4 text-[#0F4C5C]" />
           </div>
@@ -139,7 +128,6 @@ export default function PriorityQueue({
           </div>
         </button>
 
-        {/* KPI 3: Completed Today */}
         <button
           type="button"
           onClick={() => {
@@ -154,7 +142,7 @@ export default function PriorityQueue({
         >
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs font-bold text-emerald-800">
-              {isEn ? "Completed Today" : "ಇಂದು ಪೂರ್ಣಗೊಂಡವು"}
+              {t("dashboard.completedToday")}
             </span>
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           </div>
@@ -162,9 +150,7 @@ export default function PriorityQueue({
             {completedTodayCount}
           </div>
           <div className="text-[11px] text-emerald-700 mt-0.5">
-            {isEn
-              ? "Approved / Returned / Rejected today"
-              : "ಇಂದು ನಿರ್ಣಯಿಸಲಾದ ಅರ್ಜಿಗಳು"}
+            {t("dashboard.completedTodaySub")}
           </div>
         </button>
       </div>
@@ -174,15 +160,11 @@ export default function PriorityQueue({
         <div className="bg-gradient-to-r from-red-50/80 via-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-4">
           <div className="flex items-center gap-2 text-sm font-bold text-amber-950 mb-3">
             <Flame className="w-4 h-4 text-[#C85A17]" />
-            <span>
-              {isEn
-                ? "Needs Attention First (Sakala SLA & Discrepancy Triage)"
-                : "ಮೊದಲು ಗಮನಿಸಬೇಕಾದ ಅರ್ಜಿಗಳು (ಸಕಾಲ ಗಡುವು / ದಾಖಲೆ ಎಚ್ಚರಿಕೆ)"}
-            </span>
+            <span>{t("dashboard.attentionTitle")}</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
             {urgentApps.slice(0, 3).map((app) => {
-              const cert = CERTIFICATE_META[app.certificateType];
+              const display = getLocalizedAppDisplay(app, lang);
               const isRed = app.daysRemaining <= 2;
               return (
                 <button
@@ -193,7 +175,7 @@ export default function PriorityQueue({
                 >
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="text-xs font-bold text-[#1C242B] truncate">
-                      {app.applicantName}
+                      {display.applicantName}
                     </span>
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
@@ -202,18 +184,15 @@ export default function PriorityQueue({
                           : "bg-amber-100 text-amber-800 border border-amber-200"
                       }`}
                     >
-                      {isEn
-                        ? `${app.daysRemaining}d left`
-                        : `${app.daysRemaining} ದಿನ ಬಾಕಿ`}
+                      {formatSlaDays(app.daysRemaining, lang)}
                     </span>
                   </div>
                   <div className="text-[11px] text-[#475569] truncate">
-                    {isEn ? cert.en : cert.kn} • {app.taluk}
+                    {t(`certificates.${app.certificateType}`)} • {display.taluk}
                   </div>
                   <div className="text-[11px] text-[#C85A17] font-medium mt-1 truncate">
-                    {isEn
-                      ? app.priorityNoteEn || `Step ${app.currentStep} pending`
-                      : app.priorityNoteKn || `ಹಂತ ${app.currentStep} ಬಾಕಿ`}
+                    {(isEn ? app.priorityNoteEn : app.priorityNoteKn) ||
+                      t("dashboard.stepPendingFallback", { step: app.currentStep })}
                   </div>
                 </button>
               );
@@ -230,80 +209,47 @@ export default function PriorityQueue({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder={
-              isEn
-                ? "Search by RD number (RD0038...), Sakala ID, name, or taluk..."
-                : "ಹೆಸರು, ಗ್ರಾಮ, ತಾಲ್ಲೂಕು ಅಥವಾ RD/ಸಕಾಲ ಸಂಖ್ಯೆ ಹುಡುಕಿ..."
-            }
+            placeholder={t("filters.searchPlaceholder")}
             className="w-full h-10 pl-10 pr-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Certificate Type Filter */}
           <select
             value={typeFilter}
             onChange={(e) => onTypeFilter(e.target.value)}
             className="h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-xs font-medium text-[#1C242B] focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
           >
-            <option value="all">
-              {isEn ? "All Certificate Types" : "ಎಲ್ಲಾ ಪ್ರಮಾಣ ಪತ್ರಗಳು"}
-            </option>
-            {(["INCOME", "CASTE_INCOME", "RESIDENCE"] as CertificateType[]).map(
-              (t) => (
-                <option key={t} value={t}>
-                  {isEn ? CERTIFICATE_META[t].en : CERTIFICATE_META[t].kn}
-                </option>
-              )
-            )}
+            <option value="all">{t("filters.allTypes")}</option>
+            {CERT_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {t(`certificates.${type}`)}
+              </option>
+            ))}
           </select>
 
-          {/* Current Step Filter */}
           <select
             value={stepFilter}
             onChange={(e) => onStepFilter(e.target.value)}
             className="h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-xs font-medium text-[#1C242B] focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
           >
-            <option value="all">
-              {isEn ? "All Steps (1–3)" : "ಎಲ್ಲಾ ಹಂತಗಳು (1–3)"}
-            </option>
-            <option value="1">
-              {isEn
-                ? "Step 1: Document Scrutiny"
-                : "ಹಂತ 1: ದಾಖಲೆ ಪರಿಶೀಲನೆ"}
-            </option>
-            <option value="2">
-              {isEn
-                ? "Step 2: Field Verification"
-                : "ಹಂತ 2: ಸ್ಥಳ ಪರಿಶೀಲನೆ"}
-            </option>
-            <option value="3">
-              {isEn
-                ? "Step 3: Tahsildar Decision"
-                : "ಹಂತ 3: ಅಂತಿಮ ನಿರ್ಣಯ"}
-            </option>
+            <option value="all">{t("filters.allSteps")}</option>
+            <option value="1">{t("filters.step1")}</option>
+            <option value="2">{t("filters.step2")}</option>
+            <option value="3">{t("filters.step3")}</option>
           </select>
 
-          {/* Status Filter */}
           <select
             value={statusFilter}
             onChange={(e) => onStatusFilter(e.target.value)}
             className="h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-xs font-medium text-[#1C242B] focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
           >
-            <option value="all">{isEn ? "All Statuses" : "ಎಲ್ಲಾ ಸ್ಥಿತಿಗಳು"}</option>
-            <option value="PENDING">{isEn ? "Pending" : "ಬಾಕಿ (Pending)"}</option>
-            <option value="urgent">
-              {isEn ? "Urgent SLA / Mismatch" : "ತುರ್ತು (SLA / ವ್ಯತ್ಯಾಸ)"}
-            </option>
-            <option value="RETURNED">
-              {isEn ? "Returned" : "ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ (Returned)"}
-            </option>
-            <option value="APPROVED">
-              {isEn ? "Approved" : "ಅನುಮೋದಿತ (Approved)"}
-            </option>
-            <option value="REJECTED">
-              {isEn ? "Rejected" : "ತಿರಸ್ಕೃತ (Rejected)"}
-            </option>
+            <option value="all">{t("filters.allStatuses")}</option>
+            <option value="PENDING">{t("filters.pending")}</option>
+            <option value="urgent">{t("filters.urgent")}</option>
+            <option value="RETURNED">{t("filters.returned")}</option>
+            <option value="APPROVED">{t("filters.approved")}</option>
+            <option value="REJECTED">{t("filters.rejected")}</option>
           </select>
         </div>
       </div>

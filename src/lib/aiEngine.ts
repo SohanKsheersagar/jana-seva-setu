@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { CERTIFICATE_META } from "@/lib/constants";
+import { formatCurrencyINR, transliterateToEn } from "@/lib/localeDisplay";
 import {
   AIAssistResult,
   ApplicationDTO,
@@ -14,9 +15,7 @@ export type AIMode =
   | "step3_notice_return"
   | "step3_notice_reject";
 
-function formatINR(amount: number): string {
-  return `₹${amount.toLocaleString("en-IN")}`;
-}
+const formatINR = formatCurrencyINR;
 
 function buildFallbackAIResponse(
   app: ApplicationDTO,
@@ -171,6 +170,9 @@ function buildFallbackAIResponse(
       detectedConflictEn = `🚨 Income Conflict: Rough field notes indicate ~${formatINR(parsedRoughIncome)} vs declared ${formatINR(app.declaredAnnualIncome)}.`;
     }
 
+    const villageEn = app.villageEn || transliterateToEn(app.village);
+    const talukEn = app.talukEn || transliterateToEn(app.taluk);
+
     const highlightsKn = [
       `📍 ಸ್ಥಳ ಮತ್ತು ದಿನಾಂಕ: ${app.village}, ${app.taluk} ತಾಲ್ಲೂಕು (${visitDate})`,
       `👥 ಸಾಕ್ಷಿದಾರರು: ${witness}`,
@@ -179,7 +181,7 @@ function buildFallbackAIResponse(
     ];
 
     const highlightsEn = [
-      `📍 Location & Date: ${app.village}, ${app.taluk} Taluk (${visitDate})`,
+      `📍 Location & Date: ${villageEn}, ${talukEn} Taluk (${visitDate})`,
       `👥 Witness: ${witness}`,
       detectedConflictEn ||
         "✅ Cross-checked field observations against Step 1 scrutiny notes.",
@@ -342,13 +344,14 @@ function buildFallbackAIResponse(
     ? `⚠️ Missing Document: Step 1 flagged illegible/missing files.`
     : `✅ Step 1 Scrutiny: ${app.documents.length} documents reviewed by Caseworker${hasMismatchDocs ? " (with mismatch flag)" : " cleanly"}.`;
 
+  const villageEn = app.villageEn || transliterateToEn(app.village);
   const bullet2En = app.step2Completed
-    ? `📍 Step 2 VA Report: Verified on ground at ${app.village} — "${app.step2ObservedStatus || "Field observations logged"}".`
+    ? `📍 Step 2 VA Report: Verified on ground at ${villageEn} — "${app.step2ObservedStatus || "Field observations logged"}".`
     : `⏳ Step 2 Pending: Village Accountant field verification not yet completed.`;
 
   const bullet3En =
     recommendedCall === "APPROVE"
-      ? `⚖️ AI Brief: No contradictions across ${app.auditLogs.length} audit events; ready for Tahsildar approval (${app.daysRemaining}d SLA left).`
+      ? `⚖️ AI Brief: No contradictions across ${app.auditLogs.length} audit events; ready for Tahsildar approval (${app.daysRemaining} days SLA left).`
       : `⚖️ AI Brief: Contradiction/gap detected across audit trail; consider Returning with a specific Kannada notice.`;
 
   return {

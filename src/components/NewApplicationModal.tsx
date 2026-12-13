@@ -2,11 +2,11 @@
 
 import React, { useState } from "react";
 import { X, PlusCircle } from "lucide-react";
-import { CertificateType, LanguageMode } from "@/types/application";
+import { CertificateType } from "@/types/application";
 import { CERTIFICATE_META } from "@/lib/constants";
+import { useTranslations } from "@/i18n/I18nProvider";
 
 interface NewApplicationModalProps {
-  lang: LanguageMode;
   onClose: () => void;
   onCreate: (payload: {
     certificateType: CertificateType;
@@ -30,7 +30,6 @@ const TALUK_PRESETS = [
     district: "ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ",
     districtEn: "Bengaluru Rural",
     village: "ವಿಜಯಪುರ",
-    villageEn: "Vijayapura",
   },
   {
     taluk: "ನಂಜನಗೂಡು",
@@ -38,7 +37,6 @@ const TALUK_PRESETS = [
     district: "ಮೈಸೂರು",
     districtEn: "Mysuru",
     village: "ಹುಲ್ಲಹಳ್ಳಿ",
-    villageEn: "Hullahalli",
   },
   {
     taluk: "ಕೆ.ಆರ್. ಪೇಟೆ",
@@ -46,16 +44,16 @@ const TALUK_PRESETS = [
     district: "ಮಂಡ್ಯ",
     districtEn: "Mandya",
     village: "ಕಿಕ್ಕೇರಿ",
-    villageEn: "Kikkeri",
   },
 ];
 
+const CERT_TYPES: CertificateType[] = ["INCOME", "CASTE_INCOME", "RESIDENCE"];
+
 export default function NewApplicationModal({
-  lang,
   onClose,
   onCreate,
 }: NewApplicationModalProps) {
-  const isEn = lang === "en";
+  const { isEn, t } = useTranslations();
   const [certificateType, setCertificateType] =
     useState<CertificateType>("INCOME");
   const [applicantName, setApplicantName] = useState("");
@@ -79,20 +77,12 @@ export default function NewApplicationModal({
     e.preventDefault();
     setFormError("");
     if (!applicantName.trim()) {
-      setFormError(
-        isEn
-          ? "Please enter the applicant's name."
-          : "ದಯವಿಟ್ಟು ಅರ್ಜಿದಾರರ ಹೆಸರನ್ನು ನಮೂದಿಸಿ."
-      );
+      setFormError(t("newApp.errName"));
       return;
     }
     const incomeNum = Number(declaredAnnualIncome);
     if (!Number.isFinite(incomeNum) || incomeNum < 0) {
-      setFormError(
-        isEn
-          ? "Please enter a valid non-negative annual income."
-          : "ದಯವಿಟ್ಟು ಮಾನ್ಯ ವಾರ್ಷಿಕ ಆದಾಯವನ್ನು ನಮೂದಿಸಿ."
-      );
+      setFormError(t("newApp.errIncome"));
       return;
     }
     setSubmitting(true);
@@ -116,13 +106,7 @@ export default function NewApplicationModal({
       });
       onClose();
     } catch (err) {
-      setFormError(
-        err instanceof Error
-          ? err.message
-          : isEn
-          ? "Could not register application."
-          : "ಅರ್ಜಿ ದಾಖಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
-      );
+      setFormError(err instanceof Error ? err.message : t("newApp.errCreate"));
     } finally {
       setSubmitting(false);
     }
@@ -134,15 +118,9 @@ export default function NewApplicationModal({
         <div className="flex items-center justify-between border-b border-[#EFECE6] pb-3">
           <div>
             <h3 className="text-base font-bold text-[#1C242B]">
-              {isEn
-                ? "Register Citizen Certificate Application"
-                : "ಹೊಸ ನಾಗರಿಕ ಅರ್ಜಿ ದಾಖಲಿಸಿ"}
+              {t("newApp.title")}
             </h3>
-            <p className="text-xs text-[#64748B]">
-              {isEn
-                ? "Auto-generates dynamic checklist & Sakala SLA deadline"
-                : "ಸೇವೆಗೆ ಅನುಗುಣವಾಗಿ ದಾಖಲೆ ಪಟ್ಟಿ ಮತ್ತು ಸಕಾಲ ಗಡುವು ಸ್ವಯಂ ಸಿದ್ಧವಾಗುತ್ತದೆ"}
-            </p>
+            <p className="text-xs text-[#64748B]">{t("newApp.subtitle")}</p>
           </div>
           <button
             type="button"
@@ -156,47 +134,47 @@ export default function NewApplicationModal({
         <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
           <div>
             <label className="block text-xs font-semibold text-[#334155] mb-1.5">
-              {isEn ? "Certificate Service" : "ಪ್ರಮಾಣ ಪತ್ರದ ವಿಧ"}
+              {t("newApp.serviceLabel")}
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {(["INCOME", "CASTE_INCOME", "RESIDENCE"] as CertificateType[]).map(
-                (t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setCertificateType(t)}
-                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                      certificateType === t
-                        ? "bg-[#0F4C5C] text-white border-[#0F4C5C]"
-                        : "bg-[#FAF9F6] text-[#1C242B] border-[#D4CFC4]"
+              {CERT_TYPES.map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setCertificateType(type)}
+                  className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    certificateType === type
+                      ? "bg-[#0F4C5C] text-white border-[#0F4C5C]"
+                      : "bg-[#FAF9F6] text-[#1C242B] border-[#D4CFC4]"
+                  }`}
+                >
+                  <div className="text-xs font-bold leading-snug">
+                    {t(`certificates.${type}`)}
+                  </div>
+                  <div
+                    className={`text-[10px] mt-0.5 ${
+                      certificateType === type
+                        ? "text-amber-200"
+                        : "text-[#64748B]"
                     }`}
                   >
-                    <div className="text-xs font-bold leading-snug">
-                      {isEn ? CERTIFICATE_META[t].en : CERTIFICATE_META[t].kn}
-                    </div>
-                    <div
-                      className={`text-[10px] mt-0.5 ${
-                        certificateType === t
-                          ? "text-amber-200"
-                          : "text-[#64748B]"
-                      }`}
-                    >
-                      {CERTIFICATE_META[t].slaDays}d Sakala SLA
-                    </div>
-                  </button>
-                )
-              )}
+                    {t("sla.sakalaDays", {
+                      days: CERTIFICATE_META[type].slaDays,
+                    })}
+                  </div>
+                </button>
+              ))}
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[#334155] mb-1">
-                {isEn ? "Applicant Name *" : "ಅರ್ಜಿದಾರರ ಹೆಸರು *"}
+                {t("newApp.applicantNameLabel")}
               </label>
               <input
                 type="text"
-                placeholder={isEn ? "e.g., Shivakumar M." : "ಉದಾ: ಶಿವಕುಮಾರ್ ಎಂ."}
+                placeholder={t("newApp.applicantNamePlaceholder")}
                 value={applicantName}
                 onChange={(e) => {
                   setApplicantName(e.target.value);
@@ -208,11 +186,11 @@ export default function NewApplicationModal({
 
             <div>
               <label className="block text-xs font-semibold text-[#334155] mb-1">
-                {isEn ? "Father / Spouse Name" : "ತಂದೆ / ಪತಿ ಹೆಸರು"}
+                {t("newApp.fatherNameLabel")}
               </label>
               <input
                 type="text"
-                placeholder={isEn ? "e.g., Mallappa" : "ಉದಾ: ಮಲ್ಲಪ್ಪ"}
+                placeholder={t("newApp.fatherNamePlaceholder")}
                 value={fatherOrSpouseName}
                 onChange={(e) => setFatherOrSpouseName(e.target.value)}
                 className="w-full h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
@@ -223,7 +201,7 @@ export default function NewApplicationModal({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[#334155] mb-1">
-                {isEn ? "Taluk & District" : "ತಾಲ್ಲೂಕು / ಜಿಲ್ಲೆ"}
+                {t("newApp.talukDistrictLabel")}
               </label>
               <select
                 value={presetIdx}
@@ -241,7 +219,7 @@ export default function NewApplicationModal({
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#334155] mb-1">
-                {isEn ? "Village" : "ಗ್ರಾಮ"}
+                {t("newApp.villageLabel")}
               </label>
               <input
                 type="text"
@@ -252,7 +230,7 @@ export default function NewApplicationModal({
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#334155] mb-1">
-                {isEn ? "Mobile" : "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ"}
+                {t("newApp.mobileLabel")}
               </label>
               <input
                 type="tel"
@@ -266,7 +244,7 @@ export default function NewApplicationModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[#334155] mb-1">
-                {isEn ? "Declared Annual Income (₹)" : "ಘೋಷಿತ ವಾರ್ಷಿಕ ಆದಾಯ (₹)"}
+                {t("newApp.incomeLabel")}
               </label>
               <input
                 type="number"
@@ -279,7 +257,7 @@ export default function NewApplicationModal({
             {certificateType === "CASTE_INCOME" ? (
               <div>
                 <label className="block text-xs font-semibold text-[#334155] mb-1">
-                  {isEn ? "Caste / Category" : "ಜಾತಿ / ಪ್ರವರ್ಗ"}
+                  {t("newApp.casteLabel")}
                 </label>
                 <input
                   type="text"
@@ -291,7 +269,7 @@ export default function NewApplicationModal({
             ) : certificateType === "RESIDENCE" ? (
               <div>
                 <label className="block text-xs font-semibold text-[#334155] mb-1">
-                  {isEn ? "Years of Residence" : "ವಾಸದ ಅವಧಿ (ವರ್ಷಗಳು)"}
+                  {t("newApp.residenceYearsLabel")}
                 </label>
                 <input
                   type="number"
@@ -303,7 +281,7 @@ export default function NewApplicationModal({
             ) : (
               <div>
                 <label className="block text-xs font-semibold text-[#334155] mb-1">
-                  {isEn ? "Purpose" : "ಪ್ರಮಾಣ ಪತ್ರದ ಉದ್ದೇಶ"}
+                  {t("newApp.purposeLabel")}
                 </label>
                 <input
                   type="text"
@@ -327,7 +305,7 @@ export default function NewApplicationModal({
               onClick={onClose}
               className="h-10 px-4 rounded-xl border border-[#D4CFC4] text-xs font-semibold text-[#475569] cursor-pointer"
             >
-              {isEn ? "Cancel" : "ರದ್ದು"}
+              {t("newApp.cancel")}
             </button>
             <button
               type="submit"
@@ -336,13 +314,7 @@ export default function NewApplicationModal({
             >
               <PlusCircle className="w-4 h-4" />
               <span>
-                {submitting
-                  ? isEn
-                    ? "Saving..."
-                    : "ದಾಖಲಿಸಲಾಗುತ್ತಿದೆ..."
-                  : isEn
-                  ? "Register Application"
-                  : "ಅರ್ಜಿ ದಾಖಲಿಸಿ"}
+                {submitting ? t("newApp.saving") : t("newApp.submit")}
               </span>
             </button>
           </div>

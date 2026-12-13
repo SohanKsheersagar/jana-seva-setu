@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Noto_Sans_Kannada, Plus_Jakarta_Sans } from "next/font/google";
+import { I18nProvider } from "@/i18n/I18nProvider";
 import "./globals.css";
 
 const notoKannada = Noto_Sans_Kannada({
@@ -31,7 +32,7 @@ export default function RootLayout({
       className={`${notoKannada.variable} ${jakartaSans.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#F7F6F2] text-[#1C242B] font-[family-name:var(--font-kannada),var(--font-sans),sans-serif]">
-        {children}
+        <I18nProvider>{children}</I18nProvider>
       </body>
     </html>
   );

@@ -834,6 +834,107 @@ function buildSeedRecords(): SeedApplicationInput[] {
         },
       ],
     },
+
+    // 7. Income Certificate forwarded from Step 1 — Ready for VA Field Verification (Step 2, Yelahanka)
+    {
+      id: "app-rd-107",
+      rdNumber: "RD0038123456795",
+      sakalaId: "SAK-BLR-2026-04231",
+      certificateType: "INCOME",
+      applicantName: "ಮಂಜುಳಾ ಎಸ್.",
+      fatherOrSpouseName: "ಶಿವಣ್ಣ ಕೆ.",
+      mobile: "9945220007",
+      aadhaarMasked: "XXXX-XXXX-5534",
+      rationCardNo: "BLR-BPL-912045",
+      village: "ಹೆಸರಘಟ್ಟ",
+      hobli: "ಹೆಸರಘಟ್ಟ",
+      taluk: "ಯಲಹಂಕ",
+      district: "ಬೆಂಗಳೂರು ನಗರ",
+      declaredAnnualIncome: 75000,
+      purposeKn: "ಸರ್ಕಾರಿ ವಸತಿ ಯೋಜನೆ (ಆಶ್ರಯ / BPL)",
+      purposeEn: "Government Housing Scheme (Ashraya)",
+      slaDaysTotal: 21,
+      dueDate: daysFromNow(4),
+      daysRemaining: 4,
+      priorityNoteKn: "ಹಂತ 1 ಪೂರ್ಣ — VA ಸ್ಥಳ ಪರಿಶೀಲನೆ ಬಾಕಿ",
+      priorityNoteEn: "Step 1 complete — VA field verification pending",
+      currentStep: 2,
+      status: "PENDING",
+      step1Completed: true,
+      step1OfficerName: "ಶ್ರೀಮತಿ ಅನಿತಾ ಕೆ.",
+      step1Remarks:
+        "ಆಧಾರ್ ಕಾರ್ಡ್, BPL ಪಡಿತರ ಚೀಟಿ ಮತ್ತು ಸ್ವಯಂ ಘೋಷಣೆ ತಾಳೆ ಸರಿ ಇವೆ. ಗ್ರಾಮ ಆಡಳಿತಾಧಿಕಾರಿಗಳ (VA) ಸ್ಥಳ ಪರಿಶೀಲನೆಗೆ ರವಾನಿಸಲಾಗಿದೆ.",
+      step1MismatchFlag: false,
+      step1Recommendation: "FORWARD_TO_VA",
+      step1CheckedAt: hoursAgo(36),
+      submittedAt: hoursAgo(168),
+      documents: [
+        {
+          docKey: "aadhaar",
+          nameKn: "ಆಧಾರ್ ಕಾರ್ಡ್ (Masked)",
+          nameEn: "Aadhaar Card (Masked)",
+          maskedRef: "XXXX-XXXX-5534",
+          extractedSummary:
+            "ಮಂಜುಳಾ ಎಸ್., ಹೆಸರಘಟ್ಟ ಗ್ರಾಮ, ಯಲಹಂಕ ತಾಲ್ಲೂಕು",
+          extractedSummaryEn:
+            "Manjula S., Hesaraghatta Village, Yelahanka Taluk",
+          status: "VERIFIED",
+          sortOrder: 1,
+        },
+        {
+          docKey: "ration_card",
+          nameKn: "ಪಡಿತರ ಚೀಟಿ (BPL)",
+          nameEn: "BPL Ration Card",
+          maskedRef: "BLR-BPL-912045",
+          extractedSummary:
+            "ಸಕ್ರಿಯ BPL ಕಾರ್ಡ್; ಕುಟುಂಬದ ವಾರ್ಷಿಕ ಆದಾಯ ₹75,000 ಎಂದು ದಾಖಲಾಗಿದೆ",
+          extractedSummaryEn:
+            "Active BPL card; recorded family annual income: ₹75,000",
+          status: "VERIFIED",
+          sortOrder: 2,
+        },
+        {
+          docKey: "income_proof",
+          nameKn: "ಆದಾಯ ಪುರಾವೆ / ಕೂಲಿ ದೃಢೀಕರಣ",
+          nameEn: "Income Proof / Wage Record",
+          maskedRef: "INC-YEL-2026-88",
+          extractedSummary:
+            "ದಿನಗೂಲಿ ಹಾಗೂ ಗಾರ್ಮೆಂಟ್ಸ್ ಉದ್ಯೋಗದ ವಾರ್ಷಿಕ ಆದಾಯ ₹75,000 ಘೋಷಣೆ",
+          extractedSummaryEn:
+            "Daily-wage & garment work annual income declared at ₹75,000",
+          status: "VERIFIED",
+          sortOrder: 3,
+        },
+      ],
+      auditLogs: [
+        {
+          actorName: "ನಾಡಕಚೇರಿ ಕೇಂದ್ರ (ಹೆಸರಘಟ್ಟ)",
+          actorRole: "CITIZEN_DESK",
+          actorRoleKn: "ಅಟಲ್‌ಜಿ ಜನಸ್ನೇಹಿ ಕೇಂದ್ರ",
+          step: 1,
+          actionType: "SUBMITTED",
+          actionKn: "ಅರ್ಜಿ ದಾಖಲಾಗಿದೆ",
+          actionEn: "Application Submitted",
+          details:
+            "RD0038123456795 ಸಂಖ್ಯೆಯಡಿ ₹75,000 ವಾರ್ಷಿಕ ಆದಾಯ ಪ್ರಮಾಣ ಪತ್ರ ಅರ್ಜಿ ಸ್ವೀಕರಿಸಲಾಗಿದೆ (21 ದಿನ ಸಕಾಲ SLA).",
+          createdAt: hoursAgo(168),
+        },
+        {
+          userId: "usr-caseworker-1",
+          actorName: "ಶ್ರೀಮತಿ ಅನಿತಾ ಕೆ.",
+          actorRole: "CASEWORKER",
+          actorRoleKn: "ವಿಷಯ ನಿರ್ವಾಹಕರು (Caseworker)",
+          step: 1,
+          actionType: "FORWARD_TO_VA",
+          actionKn: "ದಾಖಲೆ ಪರಿಶೀಲನೆ ಪೂರ್ಣ — VAಗೆ ರವಾನೆ",
+          actionEn: "Documents Verified — Forwarded to VA",
+          details:
+            "ಆಧಾರ್ ಮತ್ತು BPL ಕಾರ್ಡ್ ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಂಡಿದ್ದು, ಸ್ಥಳ ಪರಿಶೀಲನೆಗಾಗಿ VAಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.",
+          aiAssisted: true,
+          createdAt: hoursAgo(36),
+        },
+      ],
+    },
   ];
 }
 

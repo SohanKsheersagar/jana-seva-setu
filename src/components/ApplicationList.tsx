@@ -2,59 +2,36 @@
 
 import React from "react";
 import { ChevronRight, MapPin, FileText, AlertCircle } from "lucide-react";
-import { ApplicationDTO, LanguageMode } from "@/types/application";
-import { CERTIFICATE_META, WORKFLOW_STEPS } from "@/lib/constants";
+import { ApplicationDTO } from "@/types/application";
+import { CERTIFICATE_META } from "@/lib/constants";
+import { formatSlaDays, getLocalizedAppDisplay } from "@/lib/localeDisplay";
+import { useTranslations } from "@/i18n/I18nProvider";
 
 interface ApplicationListProps {
   applications: ApplicationDTO[];
   selectedId?: string;
-  lang: LanguageMode;
   onSelect: (app: ApplicationDTO) => void;
 }
 
-const STATUS_BADGE: Record<
-  ApplicationDTO["status"],
-  { kn: string; en: string; cls: string }
-> = {
-  PENDING: {
-    kn: "ಪರಿಶೀಲನೆ ಬಾಕಿ",
-    en: "Pending",
-    cls: "bg-sky-50 text-sky-900 border-sky-200",
-  },
-  RETURNED: {
-    kn: "ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ",
-    en: "Returned",
-    cls: "bg-orange-50 text-orange-900 border-orange-200",
-  },
-  APPROVED: {
-    kn: "ಅನುಮೋದಿತ",
-    en: "Approved",
-    cls: "bg-emerald-50 text-emerald-900 border-emerald-200",
-  },
-  REJECTED: {
-    kn: "ತಿರಸ್ಕೃತ",
-    en: "Rejected",
-    cls: "bg-red-50 text-red-900 border-red-200",
-  },
+const STATUS_CLASS: Record<ApplicationDTO["status"], string> = {
+  PENDING: "bg-sky-50 text-sky-900 border-sky-200",
+  RETURNED: "bg-orange-50 text-orange-900 border-orange-200",
+  APPROVED: "bg-emerald-50 text-emerald-900 border-emerald-200",
+  REJECTED: "bg-red-50 text-red-900 border-red-200",
 };
 
 export default function ApplicationList({
   applications,
   selectedId,
-  lang,
   onSelect,
 }: ApplicationListProps) {
-  const isEn = lang === "en";
+  const { lang, isEn, t } = useTranslations();
 
   if (applications.length === 0) {
     return (
       <div className="bg-white rounded-2xl border border-[#E5E0D5] p-10 text-center">
         <FileText className="w-8 h-8 text-[#94A3B8] mx-auto mb-2" />
-        <p className="text-sm font-semibold text-[#334155]">
-          {isEn
-            ? "No applications match the current filters."
-            : "ಈ ಹುಡುಕಾಟಕ್ಕೆ ಯಾವುದೇ ಅರ್ಜಿಗಳು ಕಂಡುಬಂದಿಲ್ಲ"}
-        </p>
+        <p className="text-sm font-semibold text-[#334155]">{t("list.empty")}</p>
       </div>
     );
   }
@@ -63,8 +40,7 @@ export default function ApplicationList({
     <div className="space-y-3">
       {applications.map((app) => {
         const cert = CERTIFICATE_META[app.certificateType];
-        const statusInfo = STATUS_BADGE[app.status];
-        const stepInfo = WORKFLOW_STEPS[app.currentStep - 1];
+        const display = getLocalizedAppDisplay(app, lang);
         const isSelected = selectedId === app.id;
 
         const slaBadgeCls =
@@ -74,14 +50,11 @@ export default function ApplicationList({
             ? "bg-amber-100 text-amber-800 border-amber-300"
             : "bg-emerald-100 text-emerald-800 border-emerald-300";
 
+        const daysText = formatSlaDays(app.daysRemaining, lang);
         const slaBadgeText =
-          app.daysRemaining <= 2 || app.daysRemaining <= 5
-            ? isEn
-              ? `${app.daysRemaining}d left`
-              : `${app.daysRemaining} ದಿನ ಬಾಕಿ`
-            : isEn
-            ? `On Track (${app.daysRemaining}d left)`
-            : `ಸಮಯಬದ್ಧ (${app.daysRemaining} ದಿನ ಬಾಕಿ)`;
+          app.daysRemaining <= 5 ? daysText : t("sla.onTrack", { daysText });
+
+        const stepLabel = t(`steps.${app.currentStep}.label`);
 
         return (
           <button
@@ -95,7 +68,6 @@ export default function ApplicationList({
             }`}
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              {/* Left Info */}
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-mono font-bold text-[#0F4C5C] bg-[#0F4C5C]/10 px-2 py-0.5 rounded-md">
@@ -104,12 +76,12 @@ export default function ApplicationList({
                   <span
                     className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${cert.badgeCls}`}
                   >
-                    {isEn ? cert.en : cert.kn}
+                    {t(`certificates.${app.certificateType}`)}
                   </span>
                   <span
-                    className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${statusInfo.cls}`}
+                    className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${STATUS_CLASS[app.status]}`}
                   >
-                    {isEn ? statusInfo.en : statusInfo.kn}
+                    {t(`status.${app.status}`)}
                   </span>
                   {(app.step1MismatchFlag ||
                     (app.step2ObservedIncome &&
@@ -118,39 +90,36 @@ export default function ApplicationList({
                     app.status === "PENDING" && (
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">
                         <AlertCircle className="w-3 h-3" />
-                        {isEn ? "Discrepancy Alert" : "ವ್ಯತ್ಯಾಸ ಎಚ್ಚರಿಕೆ"}
+                        {t("list.discrepancyAlert")}
                       </span>
                     )}
                 </div>
 
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <h3 className="text-base font-bold text-[#1C242B]">
-                    {app.applicantName}
+                    {display.applicantName}
                   </h3>
                   <span className="text-xs text-[#5C6670]">
-                    {isEn ? "Father/Spouse:" : "ತಂದೆ/ಪತಿ:"}{" "}
-                    {app.fatherOrSpouseName}
+                    {t("list.fatherOrSpouse")} {display.fatherOrSpouseName}
                   </span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5C6670]">
                   <span className="inline-flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-[#0F4C5C]" />
-                    {app.village}, {app.taluk}, {app.district}
+                    {display.village}, {display.taluk}, {display.district}
                   </span>
-                  <span>
-                    {isEn ? app.purposeEn : app.purposeKn}
-                  </span>
+                  <span>{isEn ? app.purposeEn : app.purposeKn}</span>
                 </div>
               </div>
 
-              {/* Right: 3-Step Progress & Sakala SLA Badge */}
               <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
                 <div className="text-right space-y-1">
                   <div className="text-xs font-bold text-[#1C242B]">
-                    {isEn
-                      ? `Step ${app.currentStep}/3: ${stepInfo.en}`
-                      : `ಹಂತ ${app.currentStep}/3: ${stepInfo.kn}`}
+                    {t("list.stepProgress", {
+                      step: app.currentStep,
+                      label: stepLabel,
+                    })}
                   </div>
                   {app.status === "PENDING" && (
                     <span
@@ -161,7 +130,6 @@ export default function ApplicationList({
                   )}
                 </div>
 
-                {/* 3-step progress bar */}
                 <div className="flex items-center gap-1.5">
                   {[1, 2, 3].map((s) => (
                     <span

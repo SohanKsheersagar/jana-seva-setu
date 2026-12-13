@@ -4,10 +4,10 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApplicationDTO,
   CertificateType,
-  LanguageMode,
   OfficerUser,
   UserRole,
 } from "@/types/application";
+import { useTranslations } from "@/i18n/I18nProvider";
 import LoginScreen from "@/components/LoginScreen";
 import Header from "@/components/Header";
 import PriorityQueue from "@/components/PriorityQueue";
@@ -27,6 +27,11 @@ function isSameDay(iso?: string | null): boolean {
 }
 
 export default function HomePage() {
+  const { t } = useTranslations();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const [user, setUser] = useState<OfficerUser | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
@@ -42,7 +47,6 @@ export default function HomePage() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [stepFilter, setStepFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [lang, setLang] = useState<LanguageMode>("kn");
   const [showNewModal, setShowNewModal] = useState(false);
 
   const selectApp = (id: string | null) => {
@@ -87,9 +91,7 @@ export default function HomePage() {
         const data = await res.json();
         if (!res.ok) {
           if (!cancelled) {
-            setGlobalError(
-              data.error || "ಅರ್ಜಿಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ (Failed to load applications)."
-            );
+            setGlobalError(data.error || tRef.current("errors.loadApps"));
           }
           return;
         }
@@ -101,9 +103,7 @@ export default function HomePage() {
         }
       } catch {
         if (!cancelled) {
-          setGlobalError(
-            "ನೆಟ್‌ವರ್ಕ್ ದೋಷ: ಅರ್ಜಿಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ (Network error loading applications)."
-          );
+          setGlobalError(tRef.current("errors.loadAppsNetwork"));
         }
       } finally {
         if (!cancelled) {
@@ -138,20 +138,12 @@ export default function HomePage() {
       });
       const data = await res.json();
       if (!res.ok || !data.user) {
-        setGlobalError(
-          lang === "en"
-            ? "Could not switch role. Please try again."
-            : data.error || "ಹುದ್ದೆ ಬದಲಾಯಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
-        );
+        setGlobalError(t("errors.switchRole"));
         return;
       }
       setUser(data.user);
     } catch {
-      setGlobalError(
-        lang === "en"
-          ? "Network error while switching role."
-          : "ಹುದ್ದೆ ಬದಲಾಯಿಸುವಾಗ ನೆಟ್‌ವರ್ಕ್ ದೋಷ."
-      );
+      setGlobalError(t("errors.switchRoleNetwork"));
     } finally {
       setSwitchingRole(false);
     }
@@ -171,11 +163,7 @@ export default function HomePage() {
       });
       const data = await res.json();
       if (!res.ok || !Array.isArray(data.applications)) {
-        setGlobalError(
-          lang === "en"
-            ? "Failed to reset demo data."
-            : data.error || "ಡೆಮೊ ಡೇಟಾ ಮರುಹೊಂದಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
-        );
+        setGlobalError(t("errors.resetDemo"));
         return;
       }
       setApplications(data.applications);
@@ -185,11 +173,7 @@ export default function HomePage() {
       setStepFilter("all");
       setSearchQuery("");
     } catch {
-      setGlobalError(
-        lang === "en"
-          ? "Network error resetting demo data."
-          : "ಡೆಮೊ ಡೇಟಾ ಮರುಹೊಂದಿಸುವಾಗ ನೆಟ್‌ವರ್ಕ್ ದೋಷ."
-      );
+      setGlobalError(t("errors.resetDemoNetwork"));
     } finally {
       resetInFlightRef.current = false;
       setResetting(false);
@@ -217,11 +201,7 @@ export default function HomePage() {
     });
     const data = await res.json();
     if (!res.ok || !data.application) {
-      throw new Error(
-        lang === "en"
-          ? "Could not register application."
-          : data.error || "ಅರ್ಜಿ ದಾಖಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
-      );
+      throw new Error(t("errors.createApp"));
     }
     setApplications((prev) => [data.application, ...prev]);
     selectApp(data.application.id);
@@ -270,16 +250,20 @@ export default function HomePage() {
           const q = searchQuery.trim().toLowerCase();
           return (
             app.applicantName.toLowerCase().includes(q) ||
+            (app.applicantNameEn || "").toLowerCase().includes(q) ||
             app.rdNumber.toLowerCase().includes(q) ||
             app.sakalaId.toLowerCase().includes(q) ||
             app.village.toLowerCase().includes(q) ||
-            app.taluk.toLowerCase().includes(q)
+            (app.villageEn || "").toLowerCase().includes(q) ||
+            app.taluk.toLowerCase().includes(q) ||
+            (app.talukEn || "").toLowerCase().includes(q) ||
+            app.district.toLowerCase().includes(q) ||
+            (app.districtEn || "").toLowerCase().includes(q)
           );
         }
         return true;
       })
       .sort((a, b) => {
-        // Pending apps first, sorted by Sakala SLA urgency (daysRemaining ascending)
         if (a.status === "PENDING" && b.status !== "PENDING") return -1;
         if (a.status !== "PENDING" && b.status === "PENDING") return 1;
         return a.daysRemaining - b.daysRemaining;
@@ -296,23 +280,15 @@ export default function HomePage() {
   }
 
   if (!user) {
-    return (
-      <LoginScreen
-        lang={lang}
-        onToggleLang={() => setLang((prev) => (prev === "kn" ? "en" : "kn"))}
-        onLogin={handleLogin}
-      />
-    );
+    return <LoginScreen onLogin={handleLogin} />;
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F6F2]">
       <Header
         user={user}
-        lang={lang}
         switchingRole={switchingRole}
         resetting={resetting}
-        onToggleLang={() => setLang((prev) => (prev === "kn" ? "en" : "kn"))}
         onSwitchRole={handleSwitchRole}
         onNewApplication={() => setShowNewModal(true)}
         onResetDemo={handleResetDemo}
@@ -330,7 +306,6 @@ export default function HomePage() {
             key={selectedApp.id}
             application={selectedApp}
             user={user}
-            lang={lang}
             onBack={() => selectApp(null)}
             onUpdated={handleUpdatedApp}
           />
@@ -339,7 +314,6 @@ export default function HomePage() {
             <PriorityQueue
               applications={applications}
               user={user}
-              lang={lang}
               statusFilter={statusFilter}
               typeFilter={typeFilter}
               stepFilter={stepFilter}
@@ -353,15 +327,12 @@ export default function HomePage() {
 
             {loading ? (
               <div className="bg-white rounded-2xl border border-[#E5E0D5] p-10 text-center text-sm text-[#64748B]">
-                {lang === "en"
-                  ? "Loading applications from PostgreSQL..."
-                  : "PostgreSQL ನಿಂದ ಅರ್ಜಿಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ..."}
+                {t("dashboard.loadingApps")}
               </div>
             ) : (
               <ApplicationList
                 applications={filteredApplications}
                 selectedId={selectedAppId || undefined}
-                lang={lang}
                 onSelect={(app) => selectApp(app.id)}
               />
             )}
@@ -371,7 +342,6 @@ export default function HomePage() {
 
       {showNewModal && (
         <NewApplicationModal
-          lang={lang}
           onClose={() => setShowNewModal(false)}
           onCreate={handleCreateApplication}
         />

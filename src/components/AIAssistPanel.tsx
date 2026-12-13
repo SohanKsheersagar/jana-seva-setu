@@ -2,11 +2,11 @@
 
 import React from "react";
 import { Sparkles, Check, Loader2, Bot } from "lucide-react";
-import { AIAssistResult, LanguageMode, WorkflowStep } from "@/types/application";
+import { useTranslations } from "@/i18n/I18nProvider";
+import { AIAssistResult, WorkflowStep } from "@/types/application";
 
 interface AIAssistPanelProps {
   step: WorkflowStep;
-  lang: LanguageMode;
   loading: boolean;
   disabled?: boolean;
   disabledHint?: string;
@@ -15,24 +15,14 @@ interface AIAssistPanelProps {
   onApplySuggestion?: (text: string) => void;
 }
 
-const STEP_AI_BUTTON_LABEL: Record<WorkflowStep, { kn: string; en: string }> = {
-  1: {
-    kn: "AI ದಾಖಲೆ ಪರಿಶೀಲನೆ",
-    en: "AI Document Check",
-  },
-  2: {
-    kn: "AI ಸ್ಥಳ ವರದಿ ಮತ್ತು ಕ್ರಾಸ್-ಚೆಕ್",
-    en: "Generate Kannada Report & Cross-Check",
-  },
-  3: {
-    kn: "AI ನಿರ್ಣಯ ಸಾರಾಂಶ (3 ಅಂಶಗಳು)",
-    en: "Generate 3-Bullet Decision Brief",
-  },
-};
+const STEP_BUTTON_KEY = {
+  1: "ai.btnStep1",
+  2: "ai.btnStep2",
+  3: "ai.btnStep3",
+} as const;
 
 export default function AIAssistPanel({
   step,
-  lang,
   loading,
   disabled = false,
   disabledHint,
@@ -40,8 +30,7 @@ export default function AIAssistPanel({
   onRequestAI,
   onApplySuggestion,
 }: AIAssistPanelProps) {
-  const isEn = lang === "en";
-  const btnLabel = STEP_AI_BUTTON_LABEL[step];
+  const { isEn, t } = useTranslations();
   const highlights = result
     ? isEn
       ? result.highlightsEn
@@ -56,14 +45,8 @@ export default function AIAssistPanel({
             <Bot className="w-4 h-4 text-amber-300" />
           </div>
           <div>
-            <h4 className="text-sm font-bold text-[#0F4C5C]">
-              {isEn ? "AI Workflow Copilot" : "AI ಕಾರ್ಯಪ್ರವಾಹ ಸಹಾಯಕ"}
-            </h4>
-            <p className="text-[11px] text-[#5C6670]">
-              {isEn
-                ? "Context-aware across all AuditLog steps — officer decides"
-                : "ಹಿಂದಿನ ಹಂತಗಳ ಮಾಹಿತಿ ಓದಿ ಸಲಹೆ ನೀಡುತ್ತದೆ — ಅಂತಿಮ ನಿರ್ಧಾರ ನಿಮ್ಮದೇ"}
-            </p>
+            <h4 className="text-sm font-bold text-[#0F4C5C]">{t("ai.title")}</h4>
+            <p className="text-[11px] text-[#5C6670]">{t("ai.subtitle")}</p>
           </div>
         </div>
 
@@ -79,15 +62,7 @@ export default function AIAssistPanel({
           ) : (
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
           )}
-          <span>
-            {loading
-              ? isEn
-                ? "Analyzing..."
-                : "ವಿಶ್ಲೇಷಿಸಲಾಗುತ್ತಿದೆ..."
-              : isEn
-              ? btnLabel.en
-              : btnLabel.kn}
-          </span>
+          <span>{loading ? t("ai.analyzing") : t(STEP_BUTTON_KEY[step])}</span>
         </button>
       </div>
 
@@ -99,8 +74,8 @@ export default function AIAssistPanel({
             </span>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-medium">
               {result.provider === "gemini"
-                ? `Gemini (${result.modelUsed || "Flash"})`
-                : "Kannada Rule Fallback"}
+                ? t("ai.geminiBadge", { model: result.modelUsed || "Flash" })
+                : t("ai.fallbackBadge")}
             </span>
           </div>
 
@@ -148,11 +123,7 @@ export default function AIAssistPanel({
                   className="h-8 px-3 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" />
-                  <span>
-                    {isEn
-                      ? "Apply Draft to Form"
-                      : "ಈ ಕರಡನ್ನು ಫಾರ್ಮ್‌ಗೆ ಸೇರಿಸಿ"}
-                  </span>
+                  <span>{t("ai.applyDraft")}</span>
                 </button>
               )}
             </div>

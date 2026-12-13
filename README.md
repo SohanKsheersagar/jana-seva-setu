@@ -91,9 +91,11 @@ AI acts strictly as an **advisory copilot** with full cross-step memory (every c
 2. **Prisma ORM + Serverless PostgreSQL (Neon on Vercel):**
    - Models `User`, `Application`, `DocumentCheck`, and `AuditLog` in `prisma/schema.prisma` using `DATABASE_URL` (pooled) and `DIRECT_URL` (direct migrations).
    - Serverless-safe Prisma singleton (`src/lib/prisma.ts`) and `"postinstall": "prisma generate"` in `package.json` for zero-error Vercel builds.
-   - Idempotent seeding (`prisma/seed.ts` + auto-seed check + **Reset Demo Data** button) pre-populating **6 realistic Karnataka sample cases** across Bengaluru Rural, Mysuru, and Mandya taluks.
-3. **Kannada-First UX with Instant Bilingual Toggle:** Loads `Noto Sans Kannada` + `Plus Jakarta Sans` via `next/font/google` and provides a header `ಕನ್ನಡ / English` toggle so both Karnataka officers and non-Kannada evaluators can navigate effortlessly.
-4. **Server-Side Gemini AI (`@google/genai`) with Full Audit Context & Fallback:** Calls `gemini-3.8-flash` (with `gemini-3.5-flash-lite` backup) via `/api/ai` passing the entire `AuditLog` timeline, and automatically falls back to a context-aware Kannada rule engine if `GEMINI_API_KEY` is not set.
+   - Idempotent seeding (`prisma/seed.ts` + auto-seed check + **Reset Demo Data** button) pre-populating **7 realistic Karnataka sample cases** across Bengaluru Rural, Mysuru, Mandya, and Bengaluru Urban taluks — with pending cases ready at every step (`Step 1` Caseworker, `Step 2` VA, and `Step 3` Tahsildar) out of the box.
+3. **Structured JSON i18n (`src/messages/kn.json` & `src/messages/en.json`):**
+   - Built Kannada-first using `Noto Sans Kannada` + `Plus Jakarta Sans` via `next/font/google`, backed by structured locale dictionaries (`src/messages/kn.json` as primary administrative Kannada, `src/messages/en.json` for evaluators), a type-safe `useTranslations()` React Context with `localStorage` persistence (`src/i18n/I18nProvider.tsx`), `Intl.NumberFormat`/`Intl.DateTimeFormat` formatting, and seeded transliteration mappings (`src/lib/localeDisplay.ts`).
+   - No URL-prefix routing middleware is needed, keeping `?app=<id>` deep links intact while making expansion to additional Indian states or languages (e.g., `hi.json`, `te.json`, `ta.json`, `mr.json`) as simple as adding a new JSON file in `src/messages/`.
+4. **Server-Side Gemini AI (`@google/genai`) with Full Audit Context & Fallback:** Calls `gemini-3.5-flash-lite` via `/api/ai` passing the entire `AuditLog` timeline, and automatically falls back to a context-aware Kannada rule engine if `GEMINI_API_KEY` is not set.
 5. **Evaluator-Friendly Signed Cookie Auth + Role Switcher:** HMAC-SHA256 signed HTTP-only cookies (`AUTH_SECRET`) backed by the `User` table, paired with pre-filled demo credentials and an instant header Role Switcher.
 
 ---
@@ -114,7 +116,7 @@ All demo accounts use password **`seva2026`** (pre-filled on the login screen + 
 DATABASE_URL="postgresql://user:password@ep-example-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require"
 DIRECT_URL="postgresql://user:password@ep-example.us-east-1.aws.neon.tech/neondb?sslmode=require"
 GEMINI_API_KEY=""          # Optional: Google AI Studio free key (falls back cleanly if unset)
-GEMINI_MODEL="gemini-3.8-flash"
+GEMINI_MODEL="gemini-3.5-flash-lite"
 AUTH_SECRET="replace-with-a-random-32-byte-secret"
 ```
 

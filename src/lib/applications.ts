@@ -11,6 +11,7 @@ import {
   CERTIFICATE_META,
 } from "@/lib/constants";
 import { ensureDatabaseSeeded } from "@/lib/seedData";
+import { transliterateToEn } from "@/lib/localeDisplay";
 
 type ApplicationWithRelations = Application & {
   documents: DocumentCheck[];
@@ -26,14 +27,20 @@ export function toApplicationDTO(
     sakalaId: row.sakalaId,
     certificateType: row.certificateType as CertificateType,
     applicantName: row.applicantName,
+    applicantNameEn: transliterateToEn(row.applicantName),
     fatherOrSpouseName: row.fatherOrSpouseName,
+    fatherOrSpouseNameEn: transliterateToEn(row.fatherOrSpouseName),
     mobile: row.mobile,
     aadhaarMasked: row.aadhaarMasked,
     rationCardNo: row.rationCardNo,
     village: row.village,
+    villageEn: transliterateToEn(row.village),
     hobli: row.hobli,
+    hobliEn: transliterateToEn(row.hobli),
     taluk: row.taluk,
+    talukEn: transliterateToEn(row.taluk),
     district: row.district,
+    districtEn: transliterateToEn(row.district),
     declaredAnnualIncome: row.declaredAnnualIncome,
     casteCategory: row.casteCategory,
     yearsOfResidence: row.yearsOfResidence,
