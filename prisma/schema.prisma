@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  CASEWORKER
+  VA
+  TAHSILDAR
+}
+
+enum CertificateType {
+  INCOME
+  CASTE_INCOME
+  RESIDENCE
+}
+
+enum ApplicationStatus {
+  PENDING
+  RETURNED
+  APPROVED
+  REJECTED
+}
+
+enum DocumentStatus {
+  PENDING
+  VERIFIED
+  MISMATCH
+  MISSING
+}
+
+model User {
+  id             String     @id @default(cuid())
+  email          String     @unique
+  passwordHash   String
+  nameKn         String
+  nameEn         String
+  role           UserRole
+  roleKn         String
+  roleEn         String
+  jurisdictionKn String
+  jurisdictionEn String
+  auditLogs      AuditLog[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+model Application {
+  id                   String            @id @default(cuid())
+  rdNumber             String            @unique
+  sakalaId             String            @unique
+  certificateType      CertificateType
+  applicantName        String
+  fatherOrSpouseName   String
+  mobile               String
+  aadhaarMasked        String
+  rationCardNo         String
+  village              String
+  hobli                String
+  taluk                String
+  district             String
+  declaredAnnualIncome Int
+  casteCategory        String?
+  yearsOfResidence     Int?
+  purposeKn            String
+  purposeEn            String
+  slaDaysTotal         Int
+  dueDate              DateTime
+  daysRemaining        Int
+  priorityNoteKn       String?
+  priorityNoteEn       String?
+  currentStep          Int               @default(1)
+  status               ApplicationStatus @default(PENDING)
+
+  // Step 1: Document Scrutiny (Caseworker)
+  step1Completed      Boolean   @default(false)
+  step1OfficerName    String?
+  step1Remarks        String    @default("")
+  step1MismatchFlag   Boolean   @default(false)
+  step1Recommendation String    @default("")
+  step1AiOutput       Json?
+  step1CheckedAt      DateTime?
+
+  // Step 2: Field Verification (Village Accountant)
+  step2Completed      Boolean   @default(false)
+  step2OfficerName    String?
+  step2VisitDate      String    @default("")
+  step2LocationTag    String    @default("")
+  step2WitnessName    String    @default("")
+  step2RoughNotes     String    @default("")
+  step2FieldReport    String    @default("")
+  step2ObservedIncome Int?
+  step2ObservedStatus String    @default("")
+  step2AiCrossCheck   Json?
+  step2CheckedAt      DateTime?
+
+  // Step 3: Final Decision & Sign-off (Tahsildar)
+  step3Completed     Boolean   @default(false)
+  step3OfficerName   String?
+  step3Decision      String?
+  step3IssuedCertNo  String?
+  step3NoticeDraft   String    @default("")
+  step3DecisionNotes String    @default("")
+  step3AiBrief       Json?
+  step3DecidedAt     DateTime?
+
+  documents   DocumentCheck[]
+  auditLogs   AuditLog[]
+  submittedAt DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([status, daysRemaining])
+  @@index([certificateType, currentStep])
+}
+
+model DocumentCheck {
+  id                 String         @id @default(cuid())
+  applicationId      String
+  application        Application    @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  docKey             String
+  nameKn             String
+  nameEn             String
+  maskedRef          String
+  extractedSummary   String
+  extractedSummaryEn String
+  status             DocumentStatus @default(PENDING)
+  officerNote        String         @default("")
+  sortOrder          Int            @default(0)
+
+  @@index([applicationId, sortOrder])
+}
+
+model AuditLog {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  userId        String?
+  user          User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  actorName     String
+  actorRole     String
+  actorRoleKn   String
+  step          Int
+  actionType    String
+  actionKn      String
+  actionEn      String
+  details       String
+  aiAssisted    Boolean     @default(false)
+  aiSnapshot    Json?
+  createdAt     DateTime    @default(now())
+
+  @@index([applicationId, createdAt])
+}

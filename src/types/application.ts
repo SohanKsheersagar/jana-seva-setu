@@ -1,126 +1,144 @@
-export type CertificateType = "income" | "caste" | "domicile";
+export type UserRole = "CASEWORKER" | "VA" | "TAHSILDAR";
+
+export type CertificateType = "INCOME" | "CASTE_INCOME" | "RESIDENCE";
 
 export type ApplicationStatus =
-  | "pending"
-  | "in_progress"
-  | "returned"
-  | "approved"
-  | "rejected";
+  | "PENDING"
+  | "RETURNED"
+  | "APPROVED"
+  | "REJECTED";
 
-export type WorkflowStep = 1 | 2 | 3 | 4;
+export type DocumentStatus = "PENDING" | "VERIFIED" | "MISMATCH" | "MISSING";
 
-export type DocumentCheckStatus = "pending" | "verified" | "mismatch" | "missing";
+export type WorkflowStep = 1 | 2 | 3;
 
-export interface DocumentItem {
-  id: string;
-  nameKn: string;
-  nameEn: string;
-  extractedSummary: string;
-  status: DocumentCheckStatus;
-  note?: string;
-}
-
-export interface Step1Data {
-  completed: boolean;
-  officerName?: string;
-  remarks: string;
-  mismatchFlag: boolean;
-  checkedAt?: string;
-}
-
-export interface Step2Data {
-  completed: boolean;
-  officerName?: string;
-  visitDate: string;
-  locationTag: string;
-  witnessName: string;
-  witnessRelation: string;
-  roughNotes: string;
-  mahajarReport: string;
-  observedIncomeOrStatus: string;
-  checkedAt?: string;
-}
-
-export interface Step3Data {
-  completed: boolean;
-  officerName?: string;
-  eligibilityVerified: boolean;
-  riRecommendation: "recommend_approve" | "return_to_va" | "recommend_reject" | "";
-  remarks: string;
-  checkedAt?: string;
-}
-
-export interface Step4Data {
-  completed: boolean;
-  officerName?: string;
-  finalAction?: "approved" | "returned" | "rejected";
-  certificateNumber?: string;
-  returnReasons?: string[];
-  decisionRemarks: string;
-  citizenSmsDraft: string;
-  decidedAt?: string;
-}
-
-export interface HistoryEvent {
-  id: string;
-  timestamp: string;
-  actorName: string;
-  actorRoleKn: string;
-  step: WorkflowStep;
-  actionKn: string;
-  actionEn: string;
-  details: string;
-  aiAssisted?: boolean;
-}
-
-export interface Application {
-  id: string;
-  sakalaId: string;
-  certificateType: CertificateType;
-  applicantName: string;
-  fatherOrSpouseName: string;
-  mobile: string;
-  aadhaarLast4: string;
-  rationCardNo: string;
-  village: string;
-  hobli: string;
-  taluk: string;
-  district: string;
-  declaredAnnualIncome: number;
-  casteCategory?: string;
-  yearsOfResidence?: number;
-  purposeKn: string;
-  submittedAt: string;
-  slaDaysTotal: number;
-  daysRemaining: number;
-  priorityReasonKn?: string;
-  currentStep: WorkflowStep;
-  status: ApplicationStatus;
-  documents: DocumentItem[];
-  step1: Step1Data;
-  step2: Step2Data;
-  step3: Step3Data;
-  step4: Step4Data;
-  history: HistoryEvent[];
-}
+export type LanguageMode = "kn" | "en";
 
 export interface OfficerUser {
   id: string;
   email: string;
   nameKn: string;
   nameEn: string;
-  role: "va" | "ri" | "tahsildar";
+  role: UserRole;
   roleKn: string;
   roleEn: string;
   jurisdictionKn: string;
+  jurisdictionEn: string;
+}
+
+export interface DocumentCheckDTO {
+  id: string;
+  applicationId: string;
+  docKey: string;
+  nameKn: string;
+  nameEn: string;
+  maskedRef: string;
+  extractedSummary: string;
+  extractedSummaryEn: string;
+  status: DocumentStatus;
+  officerNote: string;
+  sortOrder: number;
+}
+
+export interface AuditLogDTO {
+  id: string;
+  applicationId: string;
+  userId?: string | null;
+  actorName: string;
+  actorRole: string;
+  actorRoleKn: string;
+  step: number;
+  actionType: string;
+  actionKn: string;
+  actionEn: string;
+  details: string;
+  aiAssisted: boolean;
+  aiSnapshot?: unknown;
+  createdAt: string;
 }
 
 export interface AIAssistResult {
   titleKn: string;
+  titleEn: string;
   summaryKn: string;
-  highlights: string[];
-  suggestedText?: string;
-  suggestedTextLabelKn?: string;
+  summaryEn: string;
+  highlightsKn: string[];
+  highlightsEn: string[];
+  recommendation?:
+    | "FORWARD_TO_VA"
+    | "RETURN_TO_CITIZEN"
+    | "APPROVE"
+    | "RETURN"
+    | "REJECT";
+  recommendationLabelKn?: string;
+  recommendationLabelEn?: string;
+  suggestedText: string;
+  suggestedTextLabelKn: string;
+  suggestedTextLabelEn: string;
   confidenceNoteKn: string;
-  provider: "gemini" | "local-rules";
+  confidenceNoteEn: string;
+  provider: "gemini" | "fallback";
+  modelUsed?: string;
+}
+
+export interface ApplicationDTO {
+  id: string;
+  rdNumber: string;
+  sakalaId: string;
+  certificateType: CertificateType;
+  applicantName: string;
+  fatherOrSpouseName: string;
+  mobile: string;
+  aadhaarMasked: string;
+  rationCardNo: string;
+  village: string;
+  hobli: string;
+  taluk: string;
+  district: string;
+  declaredAnnualIncome: number;
+  casteCategory?: string | null;
+  yearsOfResidence?: number | null;
+  purposeKn: string;
+  purposeEn: string;
+  slaDaysTotal: number;
+  dueDate: string;
+  daysRemaining: number;
+  priorityNoteKn?: string | null;
+  priorityNoteEn?: string | null;
+  currentStep: WorkflowStep;
+  status: ApplicationStatus;
+
+  step1Completed: boolean;
+  step1OfficerName?: string | null;
+  step1Remarks: string;
+  step1MismatchFlag: boolean;
+  step1Recommendation: string;
+  step1AiOutput?: AIAssistResult | null;
+  step1CheckedAt?: string | null;
+
+  step2Completed: boolean;
+  step2OfficerName?: string | null;
+  step2VisitDate: string;
+  step2LocationTag: string;
+  step2WitnessName: string;
+  step2RoughNotes: string;
+  step2FieldReport: string;
+  step2ObservedIncome?: number | null;
+  step2ObservedStatus: string;
+  step2AiCrossCheck?: AIAssistResult | null;
+  step2CheckedAt?: string | null;
+
+  step3Completed: boolean;
+  step3OfficerName?: string | null;
+  step3Decision?: string | null;
+  step3IssuedCertNo?: string | null;
+  step3NoticeDraft: string;
+  step3DecisionNotes: string;
+  step3AiBrief?: AIAssistResult | null;
+  step3DecidedAt?: string | null;
+
+  documents: DocumentCheckDTO[];
+  auditLogs: AuditLogDTO[];
+  submittedAt: string;
+  updatedAt: string;
 }

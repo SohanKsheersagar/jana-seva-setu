@@ -2,16 +2,20 @@
 
 import React, { useState } from "react";
 import { X, PlusCircle } from "lucide-react";
-import { CertificateType } from "@/types/application";
+import { CertificateType, LanguageMode } from "@/types/application";
+import { CERTIFICATE_META } from "@/lib/constants";
 
 interface NewApplicationModalProps {
+  lang: LanguageMode;
   onClose: () => void;
-  onCreate: (data: {
+  onCreate: (payload: {
     certificateType: CertificateType;
     applicantName: string;
     fatherOrSpouseName: string;
     mobile: string;
     village: string;
+    taluk: string;
+    district: string;
     declaredAnnualIncome: number;
     casteCategory?: string;
     yearsOfResidence?: number;
@@ -19,21 +23,35 @@ interface NewApplicationModalProps {
   }) => Promise<void>;
 }
 
+const TALUK_PRESETS = [
+  { taluk: "ದೇವನಹಳ್ಳಿ", district: "ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ", village: "ವಿಜಯಪುರ" },
+  { taluk: "ನಂಜನಗೂಡು", district: "ಮೈಸೂರು", village: "ಹುಲ್ಲಹಳ್ಳಿ" },
+  { taluk: "ಕೆ.ಆರ್. ಪೇಟೆ", district: "ಮಂಡ್ಯ", village: "ಕಿಕ್ಕೇರಿ" },
+];
+
 export default function NewApplicationModal({
+  lang,
   onClose,
   onCreate,
 }: NewApplicationModalProps) {
+  const isEn = lang === "en";
   const [certificateType, setCertificateType] =
-    useState<CertificateType>("income");
+    useState<CertificateType>("INCOME");
   const [applicantName, setApplicantName] = useState("");
   const [fatherOrSpouseName, setFatherOrSpouseName] = useState("");
-  const [mobile, setMobile] = useState("9845112233");
-  const [village, setVillage] = useState("ಕಿಕ್ಕೇರಿ");
-  const [declaredAnnualIncome, setDeclaredAnnualIncome] = useState("110000");
+  const [mobile, setMobile] = useState("9845011223");
+  const [presetIdx, setPresetIdx] = useState(0);
+  const [village, setVillage] = useState(TALUK_PRESETS[0].village);
+  const [declaredAnnualIncome, setDeclaredAnnualIncome] = useState("95000");
   const [casteCategory, setCasteCategory] = useState("ಪ್ರವರ್ಗ-2A (ಕುರುಬ)");
   const [yearsOfResidence, setYearsOfResidence] = useState("10");
   const [purposeKn, setPurposeKn] = useState("ಶೈಕ್ಷಣಿಕ ವಿದ್ಯಾರ್ಥಿವೇತನ");
   const [submitting, setSubmitting] = useState(false);
+
+  const handlePresetChange = (idx: number) => {
+    setPresetIdx(idx);
+    setVillage(TALUK_PRESETS[idx].village);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,12 +62,17 @@ export default function NewApplicationModal({
         certificateType,
         applicantName: applicantName.trim(),
         fatherOrSpouseName: fatherOrSpouseName.trim() || "ನಮೂದಿಸಲಾಗಿಲ್ಲ",
-        mobile: mobile.trim(),
-        village: village.trim() || "ಕಿಕ್ಕೇರಿ",
-        declaredAnnualIncome: Number(declaredAnnualIncome) || 110000,
-        casteCategory: certificateType === "caste" ? casteCategory : undefined,
+        mobile: mobile.trim() || "9845000000",
+        village: village.trim() || TALUK_PRESETS[presetIdx].village,
+        taluk: TALUK_PRESETS[presetIdx].taluk,
+        district: TALUK_PRESETS[presetIdx].district,
+        declaredAnnualIncome: Number(declaredAnnualIncome) || 100000,
+        casteCategory:
+          certificateType === "CASTE_INCOME" ? casteCategory : undefined,
         yearsOfResidence:
-          certificateType === "domicile" ? Number(yearsOfResidence) : undefined,
+          certificateType === "RESIDENCE"
+            ? Number(yearsOfResidence) || 5
+            : undefined,
         purposeKn: purposeKn.trim() || "ಸರ್ಕಾರಿ ಸೇವೆ",
       });
       onClose();
@@ -60,59 +83,87 @@ export default function NewApplicationModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-lg w-full p-6 border border-[#E5E0D5] shadow-xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-bold text-[#1C242B]">
-            ಹೊಸ ಪ್ರಮಾಣಪತ್ರ ಅರ್ಜಿ ದಾಖಲಿಸಿ
-          </h3>
+      <div className="bg-white rounded-2xl border border-[#E5E0D5] w-full max-w-lg p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between border-b border-[#EFECE6] pb-3">
+          <div>
+            <h3 className="text-base font-bold text-[#1C242B]">
+              {isEn
+                ? "Register Citizen Certificate Application"
+                : "ಹೊಸ ನಾಗರಿಕ ಅರ್ಜಿ ದಾಖಲಿಸಿ"}
+            </h3>
+            <p className="text-xs text-[#64748B]">
+              {isEn
+                ? "Auto-generates dynamic checklist & Sakala SLA deadline"
+                : "ಸೇವೆಗೆ ಅನುಗುಣವಾಗಿ ದಾಖಲೆ ಪಟ್ಟಿ ಮತ್ತು ಸಕಾಲ ಗಡುವು ಸ್ವಯಂ ಸಿದ್ಧವಾಗುತ್ತದೆ"}
+            </p>
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"
+            className="p-1.5 rounded-lg hover:bg-slate-100 text-[#64748B] cursor-pointer"
           >
-            <X className="w-5 h-5 text-[#64748B]" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-[#334155] mb-1">
-              ಪ್ರಮಾಣಪತ್ರದ ವಿಧ
+            <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+              {isEn ? "Certificate Service" : "ಪ್ರಮಾಣ ಪತ್ರದ ವಿಧ"}
             </label>
-            <select
-              value={certificateType}
-              onChange={(e) =>
-                setCertificateType(e.target.value as CertificateType)
-              }
-              className="w-full h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
-            >
-              <option value="income">ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ (Income)</option>
-              <option value="caste">ಜಾತಿ ಪ್ರಮಾಣಪತ್ರ (Caste)</option>
-              <option value="domicile">ನಿವಾಸ ಪ್ರಮಾಣಪತ್ರ (Domicile)</option>
-            </select>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {(["INCOME", "CASTE_INCOME", "RESIDENCE"] as CertificateType[]).map(
+                (t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setCertificateType(t)}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      certificateType === t
+                        ? "bg-[#0F4C5C] text-white border-[#0F4C5C]"
+                        : "bg-[#FAF9F6] text-[#1C242B] border-[#D4CFC4]"
+                    }`}
+                  >
+                    <div className="text-xs font-bold leading-snug">
+                      {isEn ? CERTIFICATE_META[t].en : CERTIFICATE_META[t].kn}
+                    </div>
+                    <div
+                      className={`text-[10px] mt-0.5 ${
+                        certificateType === t
+                          ? "text-amber-200"
+                          : "text-[#64748B]"
+                      }`}
+                    >
+                      {CERTIFICATE_META[t].slaDays}d Sakala SLA
+                    </div>
+                  </button>
+                )
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[#334155] mb-1">
-                ಅರ್ಜಿದಾರರ ಹೆಸರು *
+                {isEn ? "Applicant Name *" : "ಅರ್ಜಿದಾರರ ಹೆಸರು *"}
               </label>
               <input
                 type="text"
                 required
-                placeholder="ಉದಾ: ಶಿವಕುಮಾರ್ ಎಸ್."
+                placeholder="ಉದಾ: ಶಿವಕುಮಾರ್ ಎಂ."
                 value={applicantName}
                 onChange={(e) => setApplicantName(e.target.value)}
                 className="w-full h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
               />
             </div>
+
             <div>
               <label className="block text-xs font-semibold text-[#334155] mb-1">
-                ತಂದೆ / ಪತಿಯ ಹೆಸರು
+                {isEn ? "Father / Spouse Name" : "ತಂದೆ / ಪತಿ ಹೆಸರು"}
               </label>
               <input
                 type="text"
-                placeholder="ಉದಾ: ಸಿದ್ದಪ್ಪ"
+                placeholder="ಉದಾ: ಮಲ್ಲಪ್ಪ"
                 value={fatherOrSpouseName}
                 onChange={(e) => setFatherOrSpouseName(e.target.value)}
                 className="w-full h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
@@ -120,10 +171,26 @@ export default function NewApplicationModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[#334155] mb-1">
-                ಗ್ರಾಮ (Village)
+                {isEn ? "Taluk & District" : "ತಾಲ್ಲೂಕು / ಜಿಲ್ಲೆ"}
+              </label>
+              <select
+                value={presetIdx}
+                onChange={(e) => handlePresetChange(Number(e.target.value))}
+                className="w-full h-10 px-2.5 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-xs"
+              >
+                {TALUK_PRESETS.map((p, idx) => (
+                  <option key={p.taluk} value={idx}>
+                    {p.taluk} ({p.district})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#334155] mb-1">
+                {isEn ? "Village" : "ಗ್ರಾಮ"}
               </label>
               <input
                 type="text"
@@ -134,10 +201,10 @@ export default function NewApplicationModal({
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#334155] mb-1">
-                ಮೊಬೈಲ್ ಸಂಖ್ಯೆ
+                {isEn ? "Mobile" : "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ"}
               </label>
               <input
-                type="text"
+                type="tel"
                 value={mobile}
                 onChange={(e) => setMobile(e.target.value)}
                 className="w-full h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
@@ -148,7 +215,7 @@ export default function NewApplicationModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[#334155] mb-1">
-                ವಾರ್ಷಿಕ ಆದಾಯ (₹)
+                {isEn ? "Declared Annual Income (₹)" : "ಘೋಷಿತ ವಾರ್ಷಿಕ ಆದಾಯ (₹)"}
               </label>
               <input
                 type="number"
@@ -158,10 +225,10 @@ export default function NewApplicationModal({
               />
             </div>
 
-            {certificateType === "caste" && (
+            {certificateType === "CASTE_INCOME" ? (
               <div>
                 <label className="block text-xs font-semibold text-[#334155] mb-1">
-                  ಜಾತಿ / ಪ್ರವರ್ಗ
+                  {isEn ? "Caste / Category" : "ಜಾತಿ / ಪ್ರವರ್ಗ"}
                 </label>
                 <input
                   type="text"
@@ -170,12 +237,10 @@ export default function NewApplicationModal({
                   className="w-full h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
                 />
               </div>
-            )}
-
-            {certificateType === "domicile" && (
+            ) : certificateType === "RESIDENCE" ? (
               <div>
                 <label className="block text-xs font-semibold text-[#334155] mb-1">
-                  ವಾಸದ ಅವಧಿ (ವರ್ಷಗಳು)
+                  {isEn ? "Years of Residence" : "ವಾಸದ ಅವಧಿ (ವರ್ಷಗಳು)"}
                 </label>
                 <input
                   type="number"
@@ -184,28 +249,28 @@ export default function NewApplicationModal({
                   className="w-full h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
                 />
               </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                  {isEn ? "Purpose" : "ಪ್ರಮಾಣ ಪತ್ರದ ಉದ್ದೇಶ"}
+                </label>
+                <input
+                  type="text"
+                  value={purposeKn}
+                  onChange={(e) => setPurposeKn(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
+                />
+              </div>
             )}
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-[#334155] mb-1">
-              ಉದ್ದೇಶ (Purpose)
-            </label>
-            <input
-              type="text"
-              value={purposeKn}
-              onChange={(e) => setPurposeKn(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
-            />
-          </div>
-
-          <div className="pt-2 flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="h-10 px-4 rounded-xl border border-[#D4CFC4] text-xs font-semibold text-[#475569] hover:bg-slate-50 cursor-pointer"
+              className="h-10 px-4 rounded-xl border border-[#D4CFC4] text-xs font-semibold text-[#475569] cursor-pointer"
             >
-              ರದ್ದುಗೊಳಿಸಿ
+              {isEn ? "Cancel" : "ರದ್ದು"}
             </button>
             <button
               type="submit"
@@ -213,7 +278,15 @@ export default function NewApplicationModal({
               className="h-10 px-4 rounded-xl bg-[#0F4C5C] hover:bg-[#0B3A47] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <PlusCircle className="w-4 h-4" />
-              <span>{submitting ? "ದಾಖಲಾಗುತ್ತಿದೆ..." : "ಅರ್ಜಿ ದಾಖಲಿಸಿ"}</span>
+              <span>
+                {submitting
+                  ? isEn
+                    ? "Saving..."
+                    : "ದಾಖಲಿಸಲಾಗುತ್ತಿದೆ..."
+                  : isEn
+                  ? "Register Application"
+                  : "ಅರ್ಜಿ ದಾಖಲಿಸಿ"}
+              </span>
             </button>
           </div>
         </form>
