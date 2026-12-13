@@ -50,14 +50,21 @@ export default function LoginScreen({
       const data = await res.json();
       if (!res.ok || !data.user) {
         setError(
-          data.error ||
-            "ತಪ್ಪು ಇಮೇಲ್ ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್. ಕೆಳಗಿನ ಡೆಮೊ ಖಾತೆಗಳನ್ನು ಬಳಸಿ."
+          isEn
+            ? data.errorEn ||
+                "Incorrect email or password. Please use one of the demo accounts below."
+            : data.error ||
+                "ತಪ್ಪು ಇಮೇಲ್ ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್. ಕೆಳಗಿನ ಡೆಮೊ ಖಾತೆಗಳನ್ನು ಬಳಸಿ."
         );
         return;
       }
       onLogin(data.user);
     } catch {
-      setError("ಸರ್ವರ್ ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.");
+      setError(
+        isEn
+          ? "Could not connect to the server. Please try again."
+          : "ಸರ್ವರ್ ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+      );
     } finally {
       setLoading(false);
     }
@@ -65,7 +72,24 @@ export default function LoginScreen({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    performLogin(email, password, false);
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+      setError(
+        isEn
+          ? "Please enter a valid official email address."
+          : "ದಯವಿಟ್ಟು ಮಾನ್ಯ ಅಧಿಕೃತ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ."
+      );
+      return;
+    }
+    if (!password) {
+      setError(
+        isEn
+          ? "Please enter your password (Demo: seva2026)."
+          : "ದಯವಿಟ್ಟು ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ (Demo: seva2026)."
+      );
+      return;
+    }
+    performLogin(trimmedEmail, password, false);
   };
 
   return (
@@ -94,10 +118,12 @@ export default function LoginScreen({
               </span>
             </div>
             <h1 className="text-3xl font-bold tracking-tight mb-1">
-              ಜನಸೇವಾ ಸೇತು
+              {isEn ? "JanaSeva Setu" : "ಜನಸೇವಾ ಸೇತು"}
             </h1>
             <p className="text-xs text-amber-200 font-medium mb-3">
-              ಅಟಲ್‌ಜಿ ಜನಸ್ನೇಹಿ ಕೇಂದ್ರ (Atalji Janasnehi Kendra)
+              {isEn
+                ? "Atalji Janasnehi Kendra"
+                : "ಅಟಲ್‌ಜಿ ಜನಸ್ನೇಹಿ ಕೇಂದ್ರ (Atalji Janasnehi Kendra)"}
             </p>
             <p className="text-teal-100 text-sm leading-relaxed mb-6">
               {isEn
@@ -159,7 +185,7 @@ export default function LoginScreen({
                 : "ಪರೀಕ್ಷಿಸಲು ಕೆಳಗಿನ ಯಾವುದೇ ಅಧಿಕಾರಿ ಖಾತೆಯನ್ನು ಒಂದೇ ಕ್ಲಿಕ್‌ನಲ್ಲಿ ಆಯ್ಕೆ ಮಾಡಬಹುದು. ಲಾಗಿನ್ ಆದ ನಂತರವೂ ಮೇಲ್ಭಾಗದ Role Switcher ಮೂಲಕ ಹುದ್ದೆ ಬದಲಿಸಬಹುದು."}
             </p>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[#334155] mb-1.5">
                   {isEn ? "Official Email" : "ಅಧಿಕೃತ ಇಮೇಲ್ (Official Email)"}
@@ -167,9 +193,11 @@ export default function LoginScreen({
                 <input
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (error) setError("");
+                  }}
                   className="w-full h-11 px-3.5 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
-                  required
                 />
               </div>
 
@@ -180,9 +208,11 @@ export default function LoginScreen({
                 <input
                   type="password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (error) setError("");
+                  }}
                   className="w-full h-11 px-3.5 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
-                  required
                 />
               </div>
 

@@ -16,6 +16,7 @@ interface HeaderProps {
   user: OfficerUser;
   lang: LanguageMode;
   switchingRole: boolean;
+  resetting?: boolean;
   onToggleLang: () => void;
   onSwitchRole: (role: UserRole) => void;
   onNewApplication: () => void;
@@ -27,6 +28,7 @@ export default function Header({
   user,
   lang,
   switchingRole,
+  resetting = false,
   onToggleLang,
   onSwitchRole,
   onNewApplication,
@@ -94,7 +96,7 @@ export default function Header({
                   type="button"
                   disabled={switchingRole || active}
                   onClick={() => onSwitchRole(acc.user.role)}
-                  className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                  className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
                     active
                       ? "bg-amber-400 text-[#1C242B] shadow-xs"
                       : "text-teal-100 hover:bg-white/15"
@@ -131,18 +133,25 @@ export default function Header({
 
           <button
             type="button"
+            disabled={resetting}
             onClick={onResetDemo}
             title={isEn ? "Reset Demo Data" : "ಡೆಮೊ ಡೇಟಾ ಮರುಹೊಂದಿಸಿ"}
-            className="h-9 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-teal-100 text-xs flex items-center gap-1 transition-colors cursor-pointer"
+            className="h-9 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-60 text-teal-100 text-xs flex items-center gap-1 transition-colors cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className={`w-3.5 h-3.5 ${resetting ? "animate-spin" : ""}`} />
             <span className="hidden md:inline">
-              {isEn ? "Reset" : "ಮರುಹೊಂದಿಸಿ"}
+              {resetting
+                ? isEn
+                  ? "Resetting..."
+                  : "ಮರುಹೊಂದಿಸಲಾಗುತ್ತಿದೆ..."
+                : isEn
+                ? "Reset"
+                : "ಮರುಹೊಂದಿಸಿ"}
             </span>
           </button>
 
-          <div className="flex items-center gap-2 bg-white/10 rounded-lg px-2.5 py-1">
-            <div className="text-right leading-tight hidden sm:block">
+          <div className="flex items-center gap-2 bg-white/10 rounded-lg px-2 py-1">
+            <div className="text-right leading-tight hidden sm:block pl-1">
               <div className="text-xs font-semibold">
                 {isEn ? user.nameEn : user.nameKn}
               </div>
@@ -154,7 +163,7 @@ export default function Header({
               type="button"
               onClick={onLogout}
               title={isEn ? "Logout" : "ಲಾಗ್ ಔಟ್"}
-              className="p-1.5 rounded-md hover:bg-white/20 text-teal-100 hover:text-white cursor-pointer"
+              className="h-9 w-9 flex items-center justify-center rounded-md hover:bg-white/20 text-teal-100 hover:text-white cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>

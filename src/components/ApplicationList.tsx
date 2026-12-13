@@ -75,10 +75,10 @@ export default function ApplicationList({
             : "bg-emerald-100 text-emerald-800 border-emerald-300";
 
         const slaBadgeText =
-          app.daysRemaining <= 2
-            ? `${app.daysRemaining} ದಿನ ಬಾಕಿ / ${app.daysRemaining}d left`
-            : app.daysRemaining <= 5
-            ? `${app.daysRemaining} ದಿನ ಬಾಕಿ / ${app.daysRemaining}d left`
+          app.daysRemaining <= 2 || app.daysRemaining <= 5
+            ? isEn
+              ? `${app.daysRemaining}d left`
+              : `${app.daysRemaining} ದಿನ ಬಾಕಿ`
             : isEn
             ? `On Track (${app.daysRemaining}d left)`
             : `ಸಮಯಬದ್ಧ (${app.daysRemaining} ದಿನ ಬಾಕಿ)`;

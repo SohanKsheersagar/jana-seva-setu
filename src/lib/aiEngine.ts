@@ -142,6 +142,15 @@ function buildFallbackAIResponse(
     let detectedConflictEn = "";
 
     const numberMatches = rough.match(/(\d[\d,]*\.?\d*)\s*(ಲಕ್ಷ|lakh|lakhs|L)?/i);
+    let parsedRoughIncome: number | null = null;
+    if (numberMatches) {
+      const numVal = Number(numberMatches[1].replace(/,/g, ""));
+      if (Number.isFinite(numVal) && numVal > 0) {
+        parsedRoughIncome = numberMatches[2]
+          ? Math.round(numVal * 100000)
+          : numVal;
+      }
+    }
     if (app.step1MismatchFlag) {
       detectedConflictKn =
         "⚠️ ಹಂತ 1ರ ಎಚ್ಚರಿಕೆಯೊಂದಿಗೆ ತಾಳೆ: ದಾಖಲೆಗಳಲ್ಲಿ ಗುರುತಿಸಿದ್ದ ವ್ಯತ್ಯಾಸವನ್ನು ಈ ಸ್ಥಳ ವರದಿಯಲ್ಲಿ ಸ್ಪಷ್ಟಪಡಿಸಲಾಗಿದೆ.";
@@ -150,17 +159,16 @@ function buildFallbackAIResponse(
     }
     if (
       app.step2ObservedIncome &&
-      app.step2ObservedIncome > app.declaredAnnualIncome * 1.3
+      app.step2ObservedIncome > app.declaredAnnualIncome * 1.25
     ) {
       detectedConflictKn = `🚨 ಪ್ರಮುಖ ವೈರುಧ್ಯ: ಅರ್ಜಿಯಲ್ಲಿ ಘೋಷಿತ ಆದಾಯ ${formatINR(app.declaredAnnualIncome)}, ಆದರೆ ಸ್ಥಳ ಪರಿಶೀಲನೆಯಲ್ಲಿ ${formatINR(app.step2ObservedIncome)} ಕಂಡುಬಂದಿದೆ!`;
       detectedConflictEn = `🚨 Conflict Detected: Declared ${formatINR(app.declaredAnnualIncome)} vs Field Finding ${formatINR(app.step2ObservedIncome)}.`;
     } else if (
-      numberMatches &&
-      (rough.includes("2.4") || rough.includes("2,40") || rough.includes("240000")) &&
-      app.declaredAnnualIncome < 150000
+      parsedRoughIncome &&
+      parsedRoughIncome > app.declaredAnnualIncome * 1.25
     ) {
-      detectedConflictKn = `🚨 ಆದಾಯ ವ್ಯತ್ಯಾಸ ಪತ್ತೆ: ಅರ್ಜಿಯಲ್ಲಿ ${formatINR(app.declaredAnnualIncome)} ಘೋಷಿಸಿದ್ದರೂ, ನಿಮ್ಮ ಕ್ಷೇತ್ರ ಟಿಪ್ಪಣಿಯಲ್ಲಿ ಹೆಚ್ಚಿನ ಆದಾಯದ ಸೂಚನೆ ಇದೆ.`;
-      detectedConflictEn = `🚨 Income Conflict: Rough field notes indicate higher income than declared ${formatINR(app.declaredAnnualIncome)}.`;
+      detectedConflictKn = `🚨 ಆದಾಯ ವ್ಯತ್ಯಾಸ ಪತ್ತೆ: ಅರ್ಜಿಯಲ್ಲಿ ${formatINR(app.declaredAnnualIncome)} ಘೋಷಿಸಿದ್ದರೂ, ನಿಮ್ಮ ಕ್ಷೇತ್ರ ಟಿಪ್ಪಣಿಯಲ್ಲಿ ಅಂದಾಜು ${formatINR(parsedRoughIncome)} ಆದಾಯದ ಸೂಚನೆ ಇದೆ.`;
+      detectedConflictEn = `🚨 Income Conflict: Rough field notes indicate ~${formatINR(parsedRoughIncome)} vs declared ${formatINR(app.declaredAnnualIncome)}.`;
     }
 
     const highlightsKn = [
@@ -483,10 +491,14 @@ Return ONLY valid JSON with these exact keys:
   "suggestedTextLabelEn": "string"
 }`;
 
-  const candidateModels = [
-    process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash",
-    "gemini-3.5-flash-lite",
-  ];
+  const configuredModel = process.env.GEMINI_MODEL?.trim();
+  const safeConfigured =
+    configuredModel && configuredModel !== "gemini-3.8-flash"
+      ? configuredModel
+      : "gemini-3.5-flash-lite";
+  const candidateModels = Array.from(
+    new Set([safeConfigured, "gemini-3.5-flash-lite"])
+  );
 
   const ai = new GoogleGenAI({ apiKey });
 

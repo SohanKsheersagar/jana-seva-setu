@@ -24,9 +24,30 @@ interface NewApplicationModalProps {
 }
 
 const TALUK_PRESETS = [
-  { taluk: "ದೇವನಹಳ್ಳಿ", district: "ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ", village: "ವಿಜಯಪುರ" },
-  { taluk: "ನಂಜನಗೂಡು", district: "ಮೈಸೂರು", village: "ಹುಲ್ಲಹಳ್ಳಿ" },
-  { taluk: "ಕೆ.ಆರ್. ಪೇಟೆ", district: "ಮಂಡ್ಯ", village: "ಕಿಕ್ಕೇರಿ" },
+  {
+    taluk: "ದೇವನಹಳ್ಳಿ",
+    talukEn: "Devanahalli",
+    district: "ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ",
+    districtEn: "Bengaluru Rural",
+    village: "ವಿಜಯಪುರ",
+    villageEn: "Vijayapura",
+  },
+  {
+    taluk: "ನಂಜನಗೂಡು",
+    talukEn: "Nanjangud",
+    district: "ಮೈಸೂರು",
+    districtEn: "Mysuru",
+    village: "ಹುಲ್ಲಹಳ್ಳಿ",
+    villageEn: "Hullahalli",
+  },
+  {
+    taluk: "ಕೆ.ಆರ್. ಪೇಟೆ",
+    talukEn: "K.R. Pete",
+    district: "ಮಂಡ್ಯ",
+    districtEn: "Mandya",
+    village: "ಕಿಕ್ಕೇರಿ",
+    villageEn: "Kikkeri",
+  },
 ];
 
 export default function NewApplicationModal({
@@ -47,6 +68,7 @@ export default function NewApplicationModal({
   const [yearsOfResidence, setYearsOfResidence] = useState("10");
   const [purposeKn, setPurposeKn] = useState("ಶೈಕ್ಷಣಿಕ ವಿದ್ಯಾರ್ಥಿವೇತನ");
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
 
   const handlePresetChange = (idx: number) => {
     setPresetIdx(idx);
@@ -55,7 +77,24 @@ export default function NewApplicationModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!applicantName.trim()) return;
+    setFormError("");
+    if (!applicantName.trim()) {
+      setFormError(
+        isEn
+          ? "Please enter the applicant's name."
+          : "ದಯವಿಟ್ಟು ಅರ್ಜಿದಾರರ ಹೆಸರನ್ನು ನಮೂದಿಸಿ."
+      );
+      return;
+    }
+    const incomeNum = Number(declaredAnnualIncome);
+    if (!Number.isFinite(incomeNum) || incomeNum < 0) {
+      setFormError(
+        isEn
+          ? "Please enter a valid non-negative annual income."
+          : "ದಯವಿಟ್ಟು ಮಾನ್ಯ ವಾರ್ಷಿಕ ಆದಾಯವನ್ನು ನಮೂದಿಸಿ."
+      );
+      return;
+    }
     setSubmitting(true);
     try {
       await onCreate({
@@ -66,7 +105,7 @@ export default function NewApplicationModal({
         village: village.trim() || TALUK_PRESETS[presetIdx].village,
         taluk: TALUK_PRESETS[presetIdx].taluk,
         district: TALUK_PRESETS[presetIdx].district,
-        declaredAnnualIncome: Number(declaredAnnualIncome) || 100000,
+        declaredAnnualIncome: incomeNum || 100000,
         casteCategory:
           certificateType === "CASTE_INCOME" ? casteCategory : undefined,
         yearsOfResidence:
@@ -76,6 +115,14 @@ export default function NewApplicationModal({
         purposeKn: purposeKn.trim() || "ಸರ್ಕಾರಿ ಸೇವೆ",
       });
       onClose();
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : isEn
+          ? "Could not register application."
+          : "ಅರ್ಜಿ ದಾಖಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -106,7 +153,7 @@ export default function NewApplicationModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
           <div>
             <label className="block text-xs font-semibold text-[#334155] mb-1.5">
               {isEn ? "Certificate Service" : "ಪ್ರಮಾಣ ಪತ್ರದ ವಿಧ"}
@@ -149,10 +196,12 @@ export default function NewApplicationModal({
               </label>
               <input
                 type="text"
-                required
-                placeholder="ಉದಾ: ಶಿವಕುಮಾರ್ ಎಂ."
+                placeholder={isEn ? "e.g., Shivakumar M." : "ಉದಾ: ಶಿವಕುಮಾರ್ ಎಂ."}
                 value={applicantName}
-                onChange={(e) => setApplicantName(e.target.value)}
+                onChange={(e) => {
+                  setApplicantName(e.target.value);
+                  if (formError) setFormError("");
+                }}
                 className="w-full h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
               />
             </div>
@@ -163,7 +212,7 @@ export default function NewApplicationModal({
               </label>
               <input
                 type="text"
-                placeholder="ಉದಾ: ಮಲ್ಲಪ್ಪ"
+                placeholder={isEn ? "e.g., Mallappa" : "ಉದಾ: ಮಲ್ಲಪ್ಪ"}
                 value={fatherOrSpouseName}
                 onChange={(e) => setFatherOrSpouseName(e.target.value)}
                 className="w-full h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
@@ -183,7 +232,9 @@ export default function NewApplicationModal({
               >
                 {TALUK_PRESETS.map((p, idx) => (
                   <option key={p.taluk} value={idx}>
-                    {p.taluk} ({p.district})
+                    {isEn
+                      ? `${p.talukEn} (${p.districtEn})`
+                      : `${p.taluk} (${p.district})`}
                   </option>
                 ))}
               </select>
@@ -263,6 +314,12 @@ export default function NewApplicationModal({
               </div>
             )}
           </div>
+
+          {formError && (
+            <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+              {formError}
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <button

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApplicationDTO,
   CertificateType,
@@ -32,8 +32,11 @@ export default function HomePage() {
 
   const [applications, setApplications] = useState<ApplicationDTO[]>([]);
   const [loading, setLoading] = useState(true);
+  const [resetting, setResetting] = useState(false);
   const [switchingRole, setSwitchingRole] = useState(false);
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+  const [globalError, setGlobalError] = useState("");
+  const resetInFlightRef = useRef(false);
 
   const [statusFilter, setStatusFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -42,13 +45,30 @@ export default function HomePage() {
   const [lang, setLang] = useState<LanguageMode>("kn");
   const [showNewModal, setShowNewModal] = useState(false);
 
+  const selectApp = (id: string | null) => {
+    setSelectedAppId(id);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (id) {
+        url.searchParams.set("app", id);
+      } else {
+        url.searchParams.delete("app");
+      }
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+  };
+
   useEffect(() => {
     (async () => {
       try {
+        const appParam = new URLSearchParams(window.location.search).get("app");
         const res = await fetch("/api/auth/me");
         const data = await res.json();
         if (data.user) {
           setUser(data.user);
+          if (appParam) {
+            setSelectedAppId(appParam);
+          }
         }
       } catch {
         // Ignore session check failure
@@ -65,8 +85,25 @@ export default function HomePage() {
       try {
         const res = await fetch("/api/applications");
         const data = await res.json();
-        if (!cancelled && Array.isArray(data.applications)) {
-          setApplications(data.applications);
+        if (!res.ok) {
+          if (!cancelled) {
+            setGlobalError(
+              data.error || "ಅರ್ಜಿಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ (Failed to load applications)."
+            );
+          }
+          return;
+        }
+        if (!cancelled) {
+          setGlobalError("");
+          if (Array.isArray(data.applications)) {
+            setApplications(data.applications);
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setGlobalError(
+            "ನೆಟ್‌ವರ್ಕ್ ದೋಷ: ಅರ್ಜಿಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ (Network error loading applications)."
+          );
         }
       } finally {
         if (!cancelled) {
@@ -86,11 +123,13 @@ export default function HomePage() {
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
-    setSelectedAppId(null);
+    selectApp(null);
   };
 
   const handleSwitchRole = async (role: UserRole) => {
+    if (switchingRole) return;
     setSwitchingRole(true);
+    setGlobalError("");
     try {
       const res = await fetch("/api/auth/switch-role", {
         method: "POST",
@@ -98,16 +137,32 @@ export default function HomePage() {
         body: JSON.stringify({ role }),
       });
       const data = await res.json();
-      if (data.user) {
-        setUser(data.user);
+      if (!res.ok || !data.user) {
+        setGlobalError(
+          lang === "en"
+            ? "Could not switch role. Please try again."
+            : data.error || "ಹುದ್ದೆ ಬದಲಾಯಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
+        );
+        return;
       }
+      setUser(data.user);
+    } catch {
+      setGlobalError(
+        lang === "en"
+          ? "Network error while switching role."
+          : "ಹುದ್ದೆ ಬದಲಾಯಿಸುವಾಗ ನೆಟ್‌ವರ್ಕ್ ದೋಷ."
+      );
     } finally {
       setSwitchingRole(false);
     }
   };
 
   const handleResetDemo = async () => {
+    if (resetInFlightRef.current) return;
+    resetInFlightRef.current = true;
+    setResetting(true);
     setLoading(true);
+    setGlobalError("");
     try {
       const res = await fetch("/api/applications", {
         method: "POST",
@@ -115,14 +170,29 @@ export default function HomePage() {
         body: JSON.stringify({ action: "reset" }),
       });
       const data = await res.json();
-      if (Array.isArray(data.applications)) {
-        setApplications(data.applications);
-        setSelectedAppId(null);
-        setStatusFilter("all");
-        setTypeFilter("all");
-        setStepFilter("all");
+      if (!res.ok || !Array.isArray(data.applications)) {
+        setGlobalError(
+          lang === "en"
+            ? "Failed to reset demo data."
+            : data.error || "ಡೆಮೊ ಡೇಟಾ ಮರುಹೊಂದಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
+        );
+        return;
       }
+      setApplications(data.applications);
+      selectApp(null);
+      setStatusFilter("all");
+      setTypeFilter("all");
+      setStepFilter("all");
+      setSearchQuery("");
+    } catch {
+      setGlobalError(
+        lang === "en"
+          ? "Network error resetting demo data."
+          : "ಡೆಮೊ ಡೇಟಾ ಮರುಹೊಂದಿಸುವಾಗ ನೆಟ್‌ವರ್ಕ್ ದೋಷ."
+      );
     } finally {
+      resetInFlightRef.current = false;
+      setResetting(false);
       setLoading(false);
     }
   };
@@ -146,10 +216,15 @@ export default function HomePage() {
       body: JSON.stringify(payload),
     });
     const data = await res.json();
-    if (data.application) {
-      setApplications((prev) => [data.application, ...prev]);
-      setSelectedAppId(data.application.id);
+    if (!res.ok || !data.application) {
+      throw new Error(
+        lang === "en"
+          ? "Could not register application."
+          : data.error || "ಅರ್ಜಿ ದಾಖಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
+      );
     }
+    setApplications((prev) => [data.application, ...prev]);
+    selectApp(data.application.id);
   };
 
   const handleUpdatedApp = (updated: ApplicationDTO) => {
@@ -236,6 +311,7 @@ export default function HomePage() {
         user={user}
         lang={lang}
         switchingRole={switchingRole}
+        resetting={resetting}
         onToggleLang={() => setLang((prev) => (prev === "kn" ? "en" : "kn"))}
         onSwitchRole={handleSwitchRole}
         onNewApplication={() => setShowNewModal(true)}
@@ -244,13 +320,18 @@ export default function HomePage() {
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+        {globalError && (
+          <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+            {globalError}
+          </div>
+        )}
         {selectedApp ? (
           <ApplicationDetail
-            key={`${selectedApp.id}-${selectedApp.updatedAt}`}
+            key={selectedApp.id}
             application={selectedApp}
             user={user}
             lang={lang}
-            onBack={() => setSelectedAppId(null)}
+            onBack={() => selectApp(null)}
             onUpdated={handleUpdatedApp}
           />
         ) : (
@@ -267,7 +348,7 @@ export default function HomePage() {
               onTypeFilter={setTypeFilter}
               onStepFilter={setStepFilter}
               onSearchChange={setSearchQuery}
-              onSelectApp={(app) => setSelectedAppId(app.id)}
+              onSelectApp={(app) => selectApp(app.id)}
             />
 
             {loading ? (
@@ -281,7 +362,7 @@ export default function HomePage() {
                 applications={filteredApplications}
                 selectedId={selectedAppId || undefined}
                 lang={lang}
-                onSelect={(app) => setSelectedAppId(app.id)}
+                onSelect={(app) => selectApp(app.id)}
               />
             )}
           </div>

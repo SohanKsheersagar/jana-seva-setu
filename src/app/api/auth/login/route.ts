@@ -13,9 +13,12 @@ export async function POST(req: NextRequest) {
     const password = String(body.password || "");
     const demoQuick = Boolean(body.demoQuick);
 
-    if (!email) {
+    if (!email || !email.includes("@")) {
       return NextResponse.json(
-        { error: "ದಯವಿಟ್ಟು ಅಧಿಕೃತ ಇಮೇಲ್ ನಮೂದಿಸಿ" },
+        {
+          error: "ದಯವಿಟ್ಟು ಮಾನ್ಯ ಅಧಿಕೃತ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ",
+          errorEn: "Please enter a valid official email address.",
+        },
         { status: 400 }
       );
     }
@@ -23,14 +26,20 @@ export async function POST(req: NextRequest) {
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
       return NextResponse.json(
-        { error: "ತಪ್ಪು ಇಮೇಲ್ ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್. ಕೆಳಗಿನ ಡೆಮೊ ಖಾತೆಗಳನ್ನು ಬಳಸಿ." },
+        {
+          error: "ತಪ್ಪು ಇಮೇಲ್ ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್. ಕೆಳಗಿನ ಡೆಮೊ ಖಾತೆಗಳನ್ನು ಬಳಸಿ.",
+          errorEn: "Invalid email or password. Use one of the demo accounts below.",
+        },
         { status: 401 }
       );
     }
 
     if (!demoQuick && !verifyPassword(password, user.passwordHash)) {
       return NextResponse.json(
-        { error: "ತಪ್ಪು ಇಮೇಲ್ ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್. (Demo Password: seva2026)" },
+        {
+          error: "ತಪ್ಪು ಇಮೇಲ್ ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್. (Demo Password: seva2026)",
+          errorEn: "Incorrect password. (Demo Password: seva2026)",
+        },
         { status: 401 }
       );
     }

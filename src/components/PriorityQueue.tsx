@@ -202,7 +202,9 @@ export default function PriorityQueue({
                           : "bg-amber-100 text-amber-800 border border-amber-200"
                       }`}
                     >
-                      {app.daysRemaining} ದಿನ ಬಾಕಿ / {app.daysRemaining}d left
+                      {isEn
+                        ? `${app.daysRemaining}d left`
+                        : `${app.daysRemaining} ದಿನ ಬಾಕಿ`}
                     </span>
                   </div>
                   <div className="text-[11px] text-[#475569] truncate">

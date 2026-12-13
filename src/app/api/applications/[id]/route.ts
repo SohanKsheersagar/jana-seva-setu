@@ -33,29 +33,33 @@ export async function PATCH(
 
     const body = await req.json();
     const sessionUser = await getSessionUser();
-
-    const actorName: string =
-      sessionUser?.nameKn || body.actorName || "ಕಂದಾಯ ಅಧಿಕಾರಿ";
-    const actorRole: string =
-      sessionUser?.role || body.actorRole || "CASEWORKER";
-    const actorRoleKn: string =
-      sessionUser?.roleKn || body.actorRoleKn || "ಅಧಿಕಾರಿ";
-    const aiAssisted = Boolean(body.aiAssisted);
-
-    // Update DocumentCheck statuses if provided
-    if (Array.isArray(body.documents)) {
-      for (const doc of body.documents) {
-        if (doc.id && doc.status) {
-          await prisma.documentCheck.updateMany({
-            where: { id: doc.id, applicationId: id },
-            data: {
-              status: doc.status as DocumentStatus,
-              officerNote: typeof doc.officerNote === "string" ? doc.officerNote : undefined,
-            },
-          });
-        }
-      }
+    if (!sessionUser) {
+      return NextResponse.json(
+        {
+          error: "ದಯವಿಟ್ಟು ಮೊದಲು ಲಾಗಿನ್ ಆಗಿ",
+          errorEn: "Please sign in first.",
+        },
+        { status: 401 }
+      );
     }
+
+    if (
+      existing.status === ApplicationStatus.APPROVED ||
+      existing.status === ApplicationStatus.REJECTED
+    ) {
+      return NextResponse.json(
+        {
+          error: "ಈ ಅರ್ಜಿಯ ಅಂತಿಮ ನಿರ್ಣಯ ಈಗಾಗಲೇ ಪೂರ್ಣಗೊಂಡಿದೆ.",
+          errorEn: "This application is already finalized and cannot be modified.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const actorName: string = sessionUser.nameKn;
+    const actorRole: string = sessionUser.role;
+    const actorRoleKn: string = sessionUser.roleKn;
+    const aiAssisted = Boolean(body.aiAssisted);
 
     const updateData: Prisma.ApplicationUpdateInput = {};
     let auditPayload: {
@@ -71,8 +75,44 @@ export async function PATCH(
       body.action === "forward_to_va" ||
       body.action === "return_step1"
     ) {
+      if (actorRole !== "CASEWORKER" || existing.currentStep !== 1) {
+        return NextResponse.json(
+          {
+            error:
+              "ಹಂತ 1ರಲ್ಲಿ ಕ್ರಮ ಕೈಗೊಳ್ಳಲು ವಿಷಯ ನಿರ್ವಾಹಕರ (Caseworker) ಹುದ್ದೆಯಲ್ಲಿರಬೇಕು.",
+            errorEn:
+              "Switch role to Caseworker to act on Step 1.",
+          },
+          { status: 403 }
+        );
+      }
+
       const remarks = String(body.step1Remarks ?? existing.step1Remarks ?? "");
+      if (body.action === "return_step1" && !remarks.trim()) {
+        return NextResponse.json(
+          {
+            error: "ನಾಗರಿಕರಿಗೆ ಹಿಂತಿರುಗಿಸಲು ದಯವಿಟ್ಟು ಕಾರಣ/ಟಿಪ್ಪಣಿ ನಮೂದಿಸಿ.",
+            errorEn: "Please enter scrutiny remarks before returning to citizen.",
+          },
+          { status: 400 }
+        );
+      }
       const mismatchFlag = Boolean(body.step1MismatchFlag);
+
+      if (Array.isArray(body.documents)) {
+        for (const doc of body.documents) {
+          if (doc.id && doc.status) {
+            await prisma.documentCheck.updateMany({
+              where: { id: doc.id, applicationId: id },
+              data: {
+                status: doc.status as DocumentStatus,
+                officerNote:
+                  typeof doc.officerNote === "string" ? doc.officerNote : undefined,
+              },
+            });
+          }
+        }
+      }
 
       updateData.step1OfficerName = actorName;
       updateData.step1Remarks = remarks;
@@ -130,6 +170,17 @@ export async function PATCH(
         };
       }
     } else if (body.action === "save_step2" || body.action === "complete_step2") {
+      if (actorRole !== "VA" || existing.currentStep !== 2) {
+        return NextResponse.json(
+          {
+            error:
+              "ಹಂತ 2ರಲ್ಲಿ ಕ್ರಮ ಕೈಗೊಳ್ಳಲು ಗ್ರಾಮ ಆಡಳಿತಾಧಿಕಾರಿ (VA) ಹುದ್ದೆಗೆ ಬದಲಿಸಿ.",
+            errorEn: "Switch role to Village Accountant (VA) to act on Step 2.",
+          },
+          { status: 403 }
+        );
+      }
+
       const visitDate = String(
         body.step2VisitDate ?? existing.step2VisitDate ?? ""
       );
@@ -154,6 +205,32 @@ export async function PATCH(
         body.step2ObservedIncome !== ""
           ? Number(body.step2ObservedIncome)
           : existing.step2ObservedIncome;
+
+      if (observedIncome !== null && observedIncome !== undefined && (!Number.isFinite(observedIncome) || observedIncome < 0)) {
+        return NextResponse.json(
+          {
+            error: "ದಯವಿಟ್ಟು ಮಾನ್ಯ ಧನಾತ್ಮಕ ಆದಾಯ ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ.",
+            errorEn: "Please enter a valid non-negative observed income.",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (
+        body.action === "complete_step2" &&
+        !roughNotes.trim() &&
+        !fieldReport.trim()
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "ಸ್ಥಳ ವರದಿ ಸಲ್ಲಿಸುವ ಮೊದಲು ದಯವಿಟ್ಟು ಕ್ಷೇತ್ರ ಟಿಪ್ಪಣಿ ಅಥವಾ ಔಪಚಾರಿಕ ವರದಿಯನ್ನು ನಮೂದಿಸಿ.",
+            errorEn:
+              "Please enter rough field notes or a formal field verification report before submitting.",
+          },
+          { status: 400 }
+        );
+      }
 
       updateData.step2OfficerName = actorName;
       updateData.step2VisitDate = visitDate;
@@ -203,12 +280,39 @@ export async function PATCH(
         };
       }
     } else if (body.action === "final_decision") {
+      if (actorRole !== "TAHSILDAR" || existing.currentStep !== 3) {
+        return NextResponse.json(
+          {
+            error:
+              "ಹಂತ 3ರಲ್ಲಿ ಅಂತಿಮ ನಿರ್ಣಯ ಕೈಗೊಳ್ಳಲು ತಹಶೀಲ್ದಾರ್ (Tahsildar) ಹುದ್ದೆಗೆ ಬದಲಿಸಿ.",
+            errorEn: "Switch role to Tahsildar to act on Step 3.",
+          },
+          { status: 403 }
+        );
+      }
+
       const decision = String(body.decision || "APPROVED") as
         | "APPROVED"
         | "RETURNED"
         | "REJECTED";
       const decisionNotes = String(body.decisionNotes || "");
       const noticeDraft = String(body.noticeDraft || "");
+
+      if (
+        (decision === "RETURNED" || decision === "REJECTED") &&
+        !noticeDraft.trim() &&
+        !decisionNotes.trim()
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "ಹಿಂತಿರುಗಿಸಲು ಅಥವಾ ತಿರಸ್ಕರಿಸಲು ದಯವಿಟ್ಟು ನಾಗರಿಕ ನೋಟಿಸ್ ಅಥವಾ ಕಾರಣವನ್ನು ನಮೂದಿಸಿ.",
+            errorEn:
+              "Please enter a reason or citizen notice before returning or rejecting.",
+          },
+          { status: 400 }
+        );
+      }
 
       updateData.step3OfficerName = actorName;
       updateData.step3Decision = decision;

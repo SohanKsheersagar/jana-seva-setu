@@ -8,6 +8,8 @@ interface AIAssistPanelProps {
   step: WorkflowStep;
   lang: LanguageMode;
   loading: boolean;
+  disabled?: boolean;
+  disabledHint?: string;
   result: AIAssistResult | null;
   onRequestAI: () => void;
   onApplySuggestion?: (text: string) => void;
@@ -32,6 +34,8 @@ export default function AIAssistPanel({
   step,
   lang,
   loading,
+  disabled = false,
+  disabledHint,
   result,
   onRequestAI,
   onApplySuggestion,
@@ -66,8 +70,9 @@ export default function AIAssistPanel({
         <button
           type="button"
           onClick={onRequestAI}
-          disabled={loading}
-          className="h-9 px-3.5 rounded-xl bg-[#0F4C5C] hover:bg-[#0B3A47] disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+          disabled={loading || disabled}
+          title={disabled ? disabledHint : undefined}
+          className="h-9 px-3.5 rounded-xl bg-[#0F4C5C] hover:bg-[#0B3A47] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           {loading ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />

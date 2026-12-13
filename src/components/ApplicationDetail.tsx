@@ -18,6 +18,8 @@ import {
   Mic,
   MicOff,
   AlertTriangle,
+  Loader2,
+  Lock,
 } from "lucide-react";
 import {
   AIAssistResult,
@@ -57,10 +59,32 @@ interface SpeechRecognitionLike {
   continuous: boolean;
   interimResults: boolean;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event?: { error?: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+}
+
+function formatAuditRole(
+  actorRole: string,
+  actorRoleKn: string,
+  isEn: boolean
+): string {
+  if (!isEn) return actorRoleKn;
+  switch (actorRole) {
+    case "CASEWORKER":
+      return "Caseworker";
+    case "VA":
+      return "Village Accountant (VA)";
+    case "TAHSILDAR":
+      return "Tahsildar";
+    case "CITIZEN_DESK":
+      return "Atalji Janasnehi Desk";
+    case "SYSTEM":
+      return "AI Assistant";
+    default:
+      return actorRoleKn;
+  }
 }
 
 export default function ApplicationDetail({
@@ -98,6 +122,7 @@ export default function ApplicationDetail({
 
   const [isListening, setIsListening] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(true);
+  const [speechError, setSpeechError] = useState("");
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   // Step 3 (Tahsildar Decision)
@@ -125,6 +150,9 @@ export default function ApplicationDetail({
   const [usedAiInSession, setUsedAiInSession] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState("");
+  const [validationError, setValidationError] = useState("");
+  const aiInFlightRef = useRef(false);
+  const saveInFlightRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -134,16 +162,40 @@ export default function ApplicationDetail({
 
   const showToastMsg = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(""), 3500);
+    setTimeout(() => setToast(""), 4000);
   };
 
+  const isTerminal =
+    application.status === "APPROVED" || application.status === "REJECTED";
+  const isActiveWorkflowStep = activeStep === application.currentStep;
+  const isMyRoleStep = officerStep === activeStep;
+  const canAct = !isTerminal && isActiveWorkflowStep && isMyRoleStep;
+
+  const activeStepMeta = WORKFLOW_STEPS[activeStep - 1];
+  const guardrailMessage = !isTerminal && !canAct
+    ? !isActiveWorkflowStep
+      ? activeStep < application.currentStep
+        ? isEn
+          ? `Step ${activeStep} is already completed (Read-only). Select Step ${application.currentStep} to act.`
+          : `ಹಂತ ${activeStep} ಈಗಾಗಲೇ ಪೂರ್ಣಗೊಂಡಿದೆ (ಓದಲು ಮಾತ್ರ). ಮುಂದುವರಿಸಲು ಹಂತ ${application.currentStep} ತೆರೆಯಿರಿ.`
+        : isEn
+        ? `Application is currently at Step ${application.currentStep}. Complete Step ${application.currentStep} before acting here.`
+        : `ಅರ್ಜಿಯು ಪ್ರಸ್ತುತ ಹಂತ ${application.currentStep}ರಲ್ಲಿದೆ. ಮೊದಲು ಹಂತ ${application.currentStep} ಪೂರ್ಣಗೊಳ್ಳಬೇಕು.`
+      : isEn
+      ? `Switch role to ${activeStepMeta.ownerEn} in the top header to act on Step ${activeStep}.`
+      : `ಹಂತ ${activeStep}ರಲ್ಲಿ ಕ್ರಮ ಕೈಗೊಳ್ಳಲು ಮೇಲ್ಭಾಗದ Role Switcher ಮೂಲಕ "${activeStepMeta.ownerKn}" ಹುದ್ದೆಗೆ ಬದಲಿಸಿ.`
+    : "";
+
   const handleDocStatus = (docId: string, status: DocumentStatus) => {
+    if (!canAct) return;
     setDocs((prev) =>
       prev.map((d) => (d.id === docId ? { ...d, status } : d))
     );
   };
 
   const toggleVoiceInput = () => {
+    if (!canAct) return;
+    setSpeechError("");
     if (isListening) {
       recognitionRef.current?.stop();
       setIsListening(false);
@@ -157,38 +209,65 @@ export default function ApplicationDetail({
     const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRec) {
       setSpeechSupported(false);
-      showToastMsg(
-        isEn
-          ? "Voice recognition unavailable in this browser — type Kannada/Kanglish notes below."
-          : "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಲಭ್ಯವಿಲ್ಲ — ಕೆಳಗೆ ಕನ್ನಡ/ಕಂಗ್ಲಿಷ್ ಟಿಪ್ಪಣಿ ಟೈಪ್ ಮಾಡಿ."
-      );
+      const msg = isEn
+        ? "Voice recognition unavailable in this browser — type Kannada/Kanglish notes below."
+        : "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಲಭ್ಯವಿಲ್ಲ — ಕೆಳಗೆ ಕನ್ನಡ/ಕಂಗ್ಲಿಷ್ ಟಿಪ್ಪಣಿ ಟೈಪ್ ಮಾಡಿ.";
+      setSpeechError(msg);
+      showToastMsg(msg);
       return;
     }
 
-    const recognition = new SpeechRec();
-    recognition.lang = "kn-IN";
-    recognition.continuous = true;
-    recognition.interimResults = false;
+    try {
+      const recognition = new SpeechRec();
+      recognition.lang = "kn-IN";
+      recognition.continuous = true;
+      recognition.interimResults = false;
 
-    recognition.onresult = (event: SpeechRecognitionEventLike) => {
-      let spoken = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        if (event.results[i].isFinal) {
-          spoken += event.results[i][0].transcript + " ";
+      recognition.onresult = (event: SpeechRecognitionEventLike) => {
+        let spoken = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          if (event.results[i].isFinal) {
+            spoken += event.results[i][0].transcript + " ";
+          }
         }
-      }
-      if (spoken.trim()) {
-        setRoughNotes((prev) =>
-          prev ? `${prev.trim()} ${spoken.trim()}` : spoken.trim()
-        );
-      }
-    };
-    recognition.onerror = () => setIsListening(false);
-    recognition.onend = () => setIsListening(false);
+        if (spoken.trim()) {
+          setRoughNotes((prev) =>
+            prev ? `${prev.trim()} ${spoken.trim()}` : spoken.trim()
+          );
+        }
+      };
+      recognition.onerror = (event?: { error?: string }) => {
+        setIsListening(false);
+        const code = event?.error || "unknown";
+        const msg =
+          code === "not-allowed" || code === "service-not-allowed"
+            ? isEn
+              ? "Microphone permission denied — please type Kannada/Kanglish notes directly below."
+              : "ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ — ಕೆಳಗೆ ಕನ್ನಡ/ಕಂಗ್ಲಿಷ್ ಟಿಪ್ಪಣಿ ಟೈಪ್ ಮಾಡಿ."
+            : code === "audio-capture"
+            ? isEn
+              ? "No microphone detected — please type rough notes directly below."
+              : "ಮೈಕ್ರೊಫೋನ್ ಕಂಡುಬಂದಿಲ್ಲ — ಕೆಳಗೆ ಕಿರು ಟಿಪ್ಪಣಿ ಟೈಪ್ ಮಾಡಿ."
+            : isEn
+            ? "Voice recognition could not start in this browser — please type rough notes below."
+            : "ಈ ಪರಿಸರದಲ್ಲಿ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಲಭ್ಯವಿಲ್ಲ — ಕೆಳಗೆ ಟಿಪ್ಪಣಿ ಟೈಪ್ ಮಾಡಿ.";
+        setSpeechError(msg);
+        showToastMsg(msg);
+      };
+      recognition.onend = () => setIsListening(false);
 
-    recognitionRef.current = recognition;
-    recognition.start();
-    setIsListening(true);
+      recognitionRef.current = recognition;
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      setIsListening(false);
+      setSpeechSupported(false);
+      const msg = isEn
+        ? "Voice recognition unavailable here — please type rough notes below."
+        : "ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಪ್ರಾರಂಭಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ — ಕೆಳಗೆ ಟಿಪ್ಪಣಿ ಟೈಪ್ ಮಾಡಿ.";
+      setSpeechError(msg);
+      showToastMsg(msg);
+    }
   };
 
   const requestAI = async (
@@ -200,7 +279,10 @@ export default function ApplicationDetail({
       | "step3_notice_return"
       | "step3_notice_reject"
   ) => {
+    if (aiInFlightRef.current || !canAct) return;
+    aiInFlightRef.current = true;
     setAiLoading(true);
+    setValidationError("");
     try {
       const res = await fetch("/api/ai", {
         method: "POST",
@@ -217,29 +299,44 @@ export default function ApplicationDetail({
         }),
       });
       const data = await res.json();
-      if (data.result) {
-        setAiResult(data.result);
-        setUsedAiInSession(true);
-        if (
-          mode === "step3_notice_return" ||
-          mode === "step3_notice_reject" ||
-          mode === "step3_notice_approve"
-        ) {
-          setNoticeDraft(data.result.suggestedText || "");
-        }
+      if (!res.ok || !data.result) {
+        showToastMsg(
+          isEn
+            ? data.errorEn || "AI assist could not respond; try again."
+            : data.error || "AI ಸಹಾಯ ಪಡೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
+        );
+        return;
+      }
+      setAiResult(data.result);
+      setUsedAiInSession(true);
+      if (
+        mode === "step3_notice_return" ||
+        mode === "step3_notice_reject" ||
+        mode === "step3_notice_approve"
+      ) {
+        setNoticeDraft(data.result.suggestedText || "");
       }
       if (data.application) {
         onUpdated(data.application);
       }
+    } catch {
+      showToastMsg(
+        isEn
+          ? "Network error contacting AI assistant."
+          : "AI ಸಹಾಯಕನನ್ನು ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
+      );
     } finally {
+      aiInFlightRef.current = false;
       setAiLoading(false);
     }
   };
 
   const handleApplySuggestion = (text: string) => {
+    if (!canAct) return;
     if (activeStep === 1) setStep1Remarks(text);
     if (activeStep === 2) setFieldReport(text);
     if (activeStep === 3) setNoticeDraft(text);
+    setValidationError("");
     showToastMsg(
       isEn
         ? "Applied AI draft into editable field"
@@ -248,7 +345,10 @@ export default function ApplicationDetail({
   };
 
   const patchApplication = async (payload: Record<string, unknown>) => {
+    if (saveInFlightRef.current || !canAct) return;
+    saveInFlightRef.current = true;
     setSaving(true);
+    setValidationError("");
     try {
       const res = await fetch(`/api/applications/${application.id}`, {
         method: "PATCH",
@@ -262,17 +362,54 @@ export default function ApplicationDetail({
         }),
       });
       const data = await res.json();
-      if (data.application) {
-        onUpdated(data.application);
-        setUsedAiInSession(false);
-        setPendingDecisionMode(null);
-        showToastMsg(
-          isEn
-            ? "Saved to Postgres & AuditLog updated"
-            : "ಮಾಹಿತಿ PostgreSQL ಮತ್ತು ಆಡಿಟ್ ಲಾಗ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ"
-        );
+      if (!res.ok || !data.application) {
+        const errText = isEn
+          ? data.errorEn || "Could not save changes."
+          : data.error || "ಮಾಹಿತಿ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.";
+        setValidationError(errText);
+        showToastMsg(errText);
+        return;
       }
+      const updatedApp = data.application as ApplicationDTO;
+      setDocs(updatedApp.documents);
+      setStep1Remarks(updatedApp.step1Remarks);
+      if (updatedApp.step2VisitDate) setVisitDate(updatedApp.step2VisitDate);
+      if (updatedApp.step2LocationTag) setLocationTag(updatedApp.step2LocationTag);
+      setWitnessName(updatedApp.step2WitnessName);
+      setRoughNotes(updatedApp.step2RoughNotes);
+      setFieldReport(updatedApp.step2FieldReport);
+      setObservedStatus(updatedApp.step2ObservedStatus);
+      setObservedIncome(
+        updatedApp.step2ObservedIncome ? String(updatedApp.step2ObservedIncome) : ""
+      );
+      setDecisionNotes(updatedApp.step3DecisionNotes);
+      setNoticeDraft(updatedApp.step3NoticeDraft);
+      if (updatedApp.currentStep !== activeStep) {
+        setActiveStep(updatedApp.currentStep);
+        if (updatedApp.currentStep === 1) {
+          setAiResult(updatedApp.step1AiOutput || null);
+        } else if (updatedApp.currentStep === 2) {
+          setAiResult(updatedApp.step2AiCrossCheck || null);
+        } else {
+          setAiResult(updatedApp.step3AiBrief || null);
+        }
+      }
+      onUpdated(updatedApp);
+      setUsedAiInSession(false);
+      setPendingDecisionMode(null);
+      showToastMsg(
+        isEn
+          ? "Saved to Postgres & AuditLog updated"
+          : "ಮಾಹಿತಿ PostgreSQL ಮತ್ತು ಆಡಿಟ್ ಲಾಗ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ"
+      );
+    } catch {
+      const msg = isEn
+        ? "Network error while saving."
+        : "ಉಳಿಸುವಾಗ ನೆಟ್‌ವರ್ಕ್ ದೋಷ ಉಂಟಾಯಿತು.";
+      setValidationError(msg);
+      showToastMsg(msg);
     } finally {
+      saveInFlightRef.current = false;
       setSaving(false);
     }
   };
@@ -309,8 +446,6 @@ export default function ApplicationDetail({
   };
 
   const cert = CERTIFICATE_META[application.certificateType];
-  const isTerminal =
-    application.status === "APPROVED" || application.status === "REJECTED";
   const hasMismatchDocs = docs.some(
     (d) => d.status === "MISMATCH" || d.status === "MISSING"
   );
@@ -455,7 +590,9 @@ export default function ApplicationDetail({
                   ? isEn
                     ? "Completed"
                     : "ಪೂರ್ಣಗೊಂಡಿದೆ"
-                  : `${application.daysRemaining} ದಿನ ಬಾಕಿ / ${application.daysRemaining}d left`}
+                  : isEn
+                  ? `${application.daysRemaining}d left`
+                  : `${application.daysRemaining} ದಿನ ಬಾಕಿ`}
               </span>
             </div>
           </div>
@@ -479,6 +616,7 @@ export default function ApplicationDetail({
               type="button"
               onClick={() => {
                 setActiveStep(s.step);
+                setValidationError("");
                 if (s.step === 1) setAiResult(application.step1AiOutput || null);
                 if (s.step === 2)
                   setAiResult(application.step2AiCrossCheck || null);
@@ -546,6 +684,15 @@ export default function ApplicationDetail({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left 7 cols: Active Step Form */}
         <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E5E0D5] p-5 space-y-4">
+          {guardrailMessage && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex items-start gap-2">
+              <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <span className="font-medium leading-relaxed">
+                {guardrailMessage}
+              </span>
+            </div>
+          )}
+
           {/* STEP 1: Document Scrutiny (Caseworker) */}
           {activeStep === 1 && (
             <>
@@ -604,9 +751,13 @@ export default function ApplicationDetail({
                           <button
                             key={opt.k}
                             type="button"
-                            disabled={isTerminal}
+                            disabled={!canAct || saving}
                             onClick={() => handleDocStatus(doc.id, opt.k)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                              !canAct
+                                ? "opacity-60 cursor-not-allowed "
+                                : "cursor-pointer "
+                            }${
                               doc.status === opt.k
                                 ? `${opt.c} border-transparent`
                                 : "bg-white text-[#475569] border-[#D4CFC4] hover:bg-slate-50"
@@ -632,23 +783,32 @@ export default function ApplicationDetail({
                 </label>
                 <textarea
                   rows={3}
-                  disabled={isTerminal}
+                  disabled={!canAct || saving}
                   value={step1Remarks}
-                  onChange={(e) => setStep1Remarks(e.target.value)}
+                  onChange={(e) => {
+                    setStep1Remarks(e.target.value);
+                    if (validationError) setValidationError("");
+                  }}
                   placeholder={
                     isEn
                       ? "Record discrepancy notes or verification summary..."
                       : "ದಾಖಲೆ ಪರಿಶೀಲನೆ ಕುರಿತು ಟಿಪ್ಪಣಿ ಬರೆಯಿರಿ ಅಥವಾ AI ಕರಡು ಸೇರಿಸಿ..."
                   }
-                  className="w-full p-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
+                  className="w-full p-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
                 />
               </div>
+
+              {validationError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                  {validationError}
+                </div>
+              )}
 
               {!isTerminal && (
                 <div className="flex flex-wrap gap-2.5 pt-2">
                   <button
                     type="button"
-                    disabled={saving}
+                    disabled={!canAct || saving || aiLoading}
                     onClick={() =>
                       patchApplication({
                         action: "save_step1",
@@ -657,28 +817,42 @@ export default function ApplicationDetail({
                         step1MismatchFlag: hasMismatchDocs,
                       })
                     }
-                    className="h-10 px-3.5 rounded-xl border border-[#0F4C5C] text-[#0F4C5C] hover:bg-[#0F4C5C]/5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="h-10 px-3.5 rounded-xl border border-[#0F4C5C] text-[#0F4C5C] hover:bg-[#0F4C5C]/5 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Save className="w-4 h-4" />
+                    {saving ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Save className="w-4 h-4" />
+                    )}
                     <span>{isEn ? "Save Draft" : "ಉಳಿಸಿ"}</span>
                   </button>
 
                   <button
                     type="button"
-                    disabled={saving}
-                    onClick={() =>
+                    disabled={!canAct || saving || aiLoading}
+                    onClick={() => {
+                      if (!step1Remarks.trim()) {
+                        setValidationError(
+                          isEn
+                            ? "Please enter scrutiny remarks explaining what the citizen needs to fix before returning."
+                            : "ನಾಗರಿಕರಿಗೆ ಹಿಂತಿರುಗಿಸುವ ಮುನ್ನ ದಯವಿಟ್ಟು ತಿದ್ದುಪಡಿ ಕಾರಣವನ್ನು ಟಿಪ್ಪಣಿಯಲ್ಲಿ ನಮೂದಿಸಿ."
+                        );
+                        return;
+                      }
                       patchApplication({
                         action: "return_step1",
                         documents: docs,
-                        step1Remarks:
-                          step1Remarks ||
-                          "ಅಸ್ಪಷ್ಟ/ವ್ಯತ್ಯಾಸವಿರುವ ದಾಖಲೆಗಳ ತಿದ್ದುಪಡಿಗಾಗಿ ಅರ್ಜಿದಾರರಿಗೆ ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ.",
+                        step1Remarks: step1Remarks.trim(),
                         step1MismatchFlag: true,
-                      })
-                    }
-                    className="h-10 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      });
+                    }}
+                    className="h-10 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <RotateCcw className="w-4 h-4" />
+                    {saving ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <RotateCcw className="w-4 h-4" />
+                    )}
                     <span>
                       {isEn
                         ? "Return to Citizen"
@@ -688,25 +862,29 @@ export default function ApplicationDetail({
 
                   <button
                     type="button"
-                    disabled={saving}
+                    disabled={!canAct || saving || aiLoading}
                     onClick={() =>
                       patchApplication({
                         action: "forward_to_va",
                         documents: docs,
                         step1Remarks:
-                          step1Remarks ||
+                          step1Remarks.trim() ||
                           "ದಾಖಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಗ್ರಾಮ ಆಡಳಿತಾಧಿಕಾರಿಗಳ ಸ್ಥಳ ಪರಿಶೀಲನೆಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.",
                         step1MismatchFlag: hasMismatchDocs,
                       })
                     }
-                    className="h-10 px-4 rounded-xl bg-[#0F4C5C] hover:bg-[#0B3A47] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="h-10 px-4 rounded-xl bg-[#0F4C5C] hover:bg-[#0B3A47] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <span>
                       {isEn
                         ? "Forward to VA (Step 2)"
                         : "VA ಸ್ಥಳ ಪರಿಶೀಲನೆಗೆ ಕಳುಹಿಸಿ"}
                     </span>
-                    <ArrowRight className="w-4 h-4" />
+                    {saving ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <ArrowRight className="w-4 h-4" />
+                    )}
                   </button>
                 </div>
               )}
@@ -746,10 +924,10 @@ export default function ApplicationDetail({
                   </label>
                   <input
                     type="date"
-                    disabled={isTerminal}
+                    disabled={!canAct || saving}
                     value={visitDate}
                     onChange={(e) => setVisitDate(e.target.value)}
-                    className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
+                    className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm"
                   />
                 </div>
                 <div>
@@ -759,16 +937,17 @@ export default function ApplicationDetail({
                   <div className="flex gap-1.5">
                     <input
                       type="text"
-                      disabled={isTerminal}
+                      disabled={!canAct || saving}
                       value={locationTag}
                       onChange={(e) => setLocationTag(e.target.value)}
-                      className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-xs"
+                      className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-xs"
                     />
                     {!isTerminal && (
                       <button
                         type="button"
+                        disabled={!canAct || saving}
                         onClick={handleCaptureGPS}
-                        className="h-11 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#0F4C5C] shrink-0 cursor-pointer"
+                        className="h-11 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold text-[#0F4C5C] shrink-0 cursor-pointer"
                       >
                         GPS
                       </button>
@@ -784,11 +963,15 @@ export default function ApplicationDetail({
                   </label>
                   <input
                     type="text"
-                    disabled={isTerminal}
-                    placeholder="ಉದಾ: ಬಸವರಾಜು (ನೆರೆಹೊರೆಯವರು)"
+                    disabled={!canAct || saving}
+                    placeholder={
+                      isEn
+                        ? "e.g., Basavaraju (Neighbor)"
+                        : "ಉದಾ: ಬಸವರಾಜು (ನೆರೆಹೊರೆಯವರು)"
+                    }
                     value={witnessName}
                     onChange={(e) => setWitnessName(e.target.value)}
-                    className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
+                    className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm"
                   />
                 </div>
                 <div>
@@ -799,11 +982,19 @@ export default function ApplicationDetail({
                   </label>
                   <input
                     type="number"
-                    disabled={isTerminal}
-                    placeholder="ಉದಾ: 85000 ಅಥವಾ 240000"
+                    min="0"
+                    disabled={!canAct || saving}
+                    placeholder={
+                      isEn
+                        ? "e.g., 85000 or 240000"
+                        : "ಉದಾ: 85000 ಅಥವಾ 240000"
+                    }
                     value={observedIncome}
-                    onChange={(e) => setObservedIncome(e.target.value)}
-                    className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
+                    onChange={(e) => {
+                      setObservedIncome(e.target.value);
+                      if (validationError) setValidationError("");
+                    }}
+                    className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm"
                   />
                 </div>
               </div>
@@ -816,11 +1007,15 @@ export default function ApplicationDetail({
                 </label>
                 <input
                   type="text"
-                  disabled={isTerminal}
-                  placeholder="ಉದಾ: 8 ವರ್ಷಗಳಿಂದ ವಾಸ / ಕಿರಾಣಿ ಅಂಗಡಿ ಆದಾಯ ಪತ್ತೆ"
+                  disabled={!canAct || saving}
+                  placeholder={
+                    isEn
+                      ? "e.g., Residing 8 yrs / Kirana shop income observed"
+                      : "ಉದಾ: 8 ವರ್ಷಗಳಿಂದ ವಾಸ / ಕಿರಾಣಿ ಅಂಗಡಿ ಆದಾಯ ಪತ್ತೆ"
+                  }
                   value={observedStatus}
                   onChange={(e) => setObservedStatus(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
+                  className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm"
                 />
               </div>
 
@@ -835,11 +1030,14 @@ export default function ApplicationDetail({
                   {!isTerminal && (
                     <button
                       type="button"
+                      disabled={!canAct || saving}
                       onClick={toggleVoiceInput}
-                      className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                        isListening
-                          ? "bg-red-600 text-white animate-pulse"
-                          : "bg-[#0F4C5C]/10 text-[#0F4C5C] hover:bg-[#0F4C5C]/20"
+                      className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                        !canAct
+                          ? "opacity-50 cursor-not-allowed bg-slate-100 text-slate-500"
+                          : isListening
+                          ? "bg-red-600 text-white animate-pulse cursor-pointer"
+                          : "bg-[#0F4C5C]/10 text-[#0F4C5C] hover:bg-[#0F4C5C]/20 cursor-pointer"
                       }`}
                     >
                       {isListening ? (
@@ -861,21 +1059,29 @@ export default function ApplicationDetail({
                   )}
                 </div>
 
-                {!speechSupported && (
-                  <p className="text-[11px] text-amber-800 mb-1.5">
-                    {isEn
-                      ? "Browser speech API unavailable here; type rough Kannada/Kanglish notes below and click AI Generate Report."
-                      : "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಲಭ್ಯವಿಲ್ಲ — ಕೆಳಗೆ ಕಿರು ಕನ್ನಡ/ಕಂಗ್ಲಿಷ್ ಟಿಪ್ಪಣಿ ಬರೆದು AI ವರದಿ ಪಡೆಯಿರಿ."}
+                {(!speechSupported || speechError) && (
+                  <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mb-2">
+                    {speechError ||
+                      (isEn
+                        ? "Browser speech API unavailable here; type rough Kannada/Kanglish notes below and click AI Generate Report."
+                        : "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಲಭ್ಯವಿಲ್ಲ — ಕೆಳಗೆ ಕಿರು ಕನ್ನಡ/ಕಂಗ್ಲಿಷ್ ಟಿಪ್ಪಣಿ ಬರೆದು AI ವರದಿ ಪಡೆಯಿರಿ.")}
                   </p>
                 )}
 
                 <textarea
                   rows={2}
-                  disabled={isTerminal}
+                  disabled={!canAct || saving}
                   value={roughNotes}
-                  onChange={(e) => setRoughNotes(e.target.value)}
-                  placeholder="ಉದಾ: ಮನೆ ಭೇಟಿ ಮಾಡಿದೆವು, ಕುಟುಂಬ 10 ವರ್ಷದಿಂದ ಇಲ್ಲಿಯೇ ವಾಸ, ಕಿರಾಣಿ ಅಂಗಡಿ ಇದೆ, ಆದಾಯ 2.40 ಲಕ್ಷ..."
-                  className="w-full p-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
+                  onChange={(e) => {
+                    setRoughNotes(e.target.value);
+                    if (validationError) setValidationError("");
+                  }}
+                  placeholder={
+                    isEn
+                      ? "e.g., visited house, auto driver, annual income 1.2 lakh, witness Ramesh..."
+                      : "ಉದಾ: ಮನೆ ಭೇಟಿ ಮಾಡಿದೆವು, ಕುಟುಂಬ 10 ವರ್ಷದಿಂದ ಇಲ್ಲಿಯೇ ವಾಸ, ಕಿರಾಣಿ ಅಂಗಡಿ ಇದೆ, ಆದಾಯ 2.40 ಲಕ್ಷ..."
+                  }
+                  className="w-full p-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm"
                 />
               </div>
 
@@ -887,23 +1093,32 @@ export default function ApplicationDetail({
                 </label>
                 <textarea
                   rows={4}
-                  disabled={isTerminal}
+                  disabled={!canAct || saving}
                   value={fieldReport}
-                  onChange={(e) => setFieldReport(e.target.value)}
+                  onChange={(e) => {
+                    setFieldReport(e.target.value);
+                    if (validationError) setValidationError("");
+                  }}
                   placeholder={
                     isEn
                       ? "Click 'Generate Kannada Report & Cross-Check' in the AI panel or write directly..."
                       : "ಬಲಭಾಗದ AI ಸಹಾಯಕದಿಂದ ವರದಿ ಸಿದ್ಧಪಡಿಸಿ ಅಥವಾ ಇಲ್ಲಿ ಬರೆಯಿರಿ..."
                   }
-                  className="w-full p-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
+                  className="w-full p-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm"
                 />
               </div>
+
+              {validationError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                  {validationError}
+                </div>
+              )}
 
               {!isTerminal && (
                 <div className="flex flex-wrap gap-2.5 pt-2">
                   <button
                     type="button"
-                    disabled={saving}
+                    disabled={!canAct || saving || aiLoading}
                     onClick={() =>
                       patchApplication({
                         action: "save_step2",
@@ -916,38 +1131,64 @@ export default function ApplicationDetail({
                         step2ObservedIncome: observedIncome,
                       })
                     }
-                    className="h-10 px-4 rounded-xl border border-[#0F4C5C] text-[#0F4C5C] hover:bg-[#0F4C5C]/5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="h-10 px-4 rounded-xl border border-[#0F4C5C] text-[#0F4C5C] hover:bg-[#0F4C5C]/5 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Save className="w-4 h-4" />
+                    {saving ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Save className="w-4 h-4" />
+                    )}
                     <span>{isEn ? "Save Notes" : "ಉಳಿಸಿ"}</span>
                   </button>
 
                   <button
                     type="button"
-                    disabled={saving}
-                    onClick={() =>
+                    disabled={!canAct || saving || aiLoading}
+                    onClick={() => {
+                      if (!roughNotes.trim() && !fieldReport.trim()) {
+                        setValidationError(
+                          isEn
+                            ? "Please enter rough field notes or a formal field verification report before submitting."
+                            : "ಸ್ಥಳ ವರದಿ ಸಲ್ಲಿಸುವ ಮೊದಲು ದಯವಿಟ್ಟು ಕ್ಷೇತ್ರ ಟಿಪ್ಪಣಿ ಅಥವಾ ಔಪಚಾರಿಕ ವರದಿಯನ್ನು ನಮೂದಿಸಿ."
+                        );
+                        return;
+                      }
+                      if (
+                        observedIncome.trim() !== "" &&
+                        (!Number.isFinite(Number(observedIncome)) ||
+                          Number(observedIncome) < 0)
+                      ) {
+                        setValidationError(
+                          isEn
+                            ? "Observed annual income cannot be negative."
+                            : "ಸ್ಥಳದಲ್ಲಿ ಕಂಡುಬಂದ ಆದಾಯ ಋಣಾತ್ಮಕವಾಗಿರಲು ಸಾಧ್ಯವಿಲ್ಲ."
+                        );
+                        return;
+                      }
                       patchApplication({
                         action: "complete_step2",
                         step2VisitDate: visitDate,
                         step2LocationTag: locationTag,
-                        step2WitnessName: witnessName || "ಸ್ಥಳೀಯ ಸಾಕ್ಷಿದಾರರು",
-                        step2RoughNotes: roughNotes,
+                        step2WitnessName: witnessName.trim() || "ಸ್ಥಳೀಯ ಸಾಕ್ಷಿದಾರರು",
+                        step2RoughNotes: roughNotes.trim(),
                         step2FieldReport:
-                          fieldReport ||
-                          roughNotes ||
-                          "ಸ್ಥಳ ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಳಿಸಲಾಗಿದೆ.",
-                        step2ObservedStatus: observedStatus,
+                          fieldReport.trim() || roughNotes.trim(),
+                        step2ObservedStatus: observedStatus.trim(),
                         step2ObservedIncome: observedIncome,
-                      })
-                    }
-                    className="h-10 px-4 rounded-xl bg-[#0F4C5C] hover:bg-[#0B3A47] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      });
+                    }}
+                    className="h-10 px-4 rounded-xl bg-[#0F4C5C] hover:bg-[#0B3A47] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <span>
                       {isEn
                         ? "Submit Field Report to Tahsildar"
                         : "ಸ್ಥಳ ವರದಿ ಸಲ್ಲಿಸಿ — ತಹಶೀಲ್ದಾರ್ ಹಂತಕ್ಕೆ"}
                     </span>
-                    <ArrowRight className="w-4 h-4" />
+                    {saving ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <ArrowRight className="w-4 h-4" />
+                    )}
                   </button>
                 </div>
               )}
@@ -1013,15 +1254,18 @@ export default function ApplicationDetail({
                 </label>
                 <textarea
                   rows={2}
-                  disabled={isTerminal}
+                  disabled={!canAct || saving}
                   value={decisionNotes}
-                  onChange={(e) => setDecisionNotes(e.target.value)}
+                  onChange={(e) => {
+                    setDecisionNotes(e.target.value);
+                    if (validationError) setValidationError("");
+                  }}
                   placeholder={
                     isEn
                       ? "Record official order reasoning..."
                       : "ಅಂತಿಮ ಆದೇಶದ ಕಾರಣ ಅಥವಾ ಟಿಪ್ಪಣಿ ನಮೂದಿಸಿ..."
                   }
-                  className="w-full p-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
+                  className="w-full p-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm"
                 />
               </div>
 
@@ -1036,34 +1280,61 @@ export default function ApplicationDetail({
                     <div className="flex gap-1.5">
                       <button
                         type="button"
-                        onClick={() => requestAI("step3_notice_return")}
-                        className="text-[11px] px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 cursor-pointer"
+                        disabled={!canAct || aiLoading || saving}
+                        onClick={() => {
+                          setPendingDecisionMode("RETURNED");
+                          requestAI("step3_notice_return");
+                        }}
+                        className="text-[11px] px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1"
                       >
-                        {isEn ? "Draft Return Notice" : "ಹಿಂತಿರುಗಿಸುವ ನೋಟಿಸ್"}
+                        {aiLoading && pendingDecisionMode === "RETURNED" && (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        )}
+                        <span>
+                          {isEn ? "Draft Return Notice" : "ಹಿಂತಿರುಗಿಸುವ ನೋಟಿಸ್"}
+                        </span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => requestAI("step3_notice_reject")}
-                        className="text-[11px] px-2.5 py-1 rounded-lg bg-red-50 text-red-900 border border-red-200 hover:bg-red-100 cursor-pointer"
+                        disabled={!canAct || aiLoading || saving}
+                        onClick={() => {
+                          setPendingDecisionMode("REJECTED");
+                          requestAI("step3_notice_reject");
+                        }}
+                        className="text-[11px] px-2.5 py-1 rounded-lg bg-red-50 text-red-900 border border-red-200 hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1"
                       >
-                        {isEn ? "Draft Reject Notice" : "ತಿರಸ್ಕರಿಸುವ ನೋಟಿಸ್"}
+                        {aiLoading && pendingDecisionMode === "REJECTED" && (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        )}
+                        <span>
+                          {isEn ? "Draft Reject Notice" : "ತಿರಸ್ಕರಿಸುವ ನೋಟಿಸ್"}
+                        </span>
                       </button>
                     </div>
                   )}
                 </div>
                 <textarea
                   rows={3}
-                  disabled={isTerminal}
+                  disabled={!canAct || saving}
                   value={noticeDraft}
-                  onChange={(e) => setNoticeDraft(e.target.value)}
+                  onChange={(e) => {
+                    setNoticeDraft(e.target.value);
+                    if (validationError) setValidationError("");
+                  }}
                   placeholder={
                     isEn
                       ? "When returning or rejecting, AI auto-drafts a specific Kannada notice here for your review..."
                       : "ಹಿಂತಿರುಗಿಸುವಾಗ ಅಥವಾ ತಿರಸ್ಕರಿಸುವಾಗ AI ಇಲ್ಲಿ ನಾಗರಿಕರಿಗೆ ಸ್ಪಷ್ಟ ಕನ್ನಡ ಸೂಚನಾ ಪತ್ರ ಸಿದ್ಧಪಡಿಸುತ್ತದೆ..."
                   }
-                  className="w-full p-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] text-sm"
+                  className="w-full p-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm"
                 />
               </div>
+
+              {validationError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                  {validationError}
+                </div>
+              )}
 
               {/* Human-in-the-Loop Final Action Buttons */}
               {!isTerminal && (
@@ -1071,45 +1342,61 @@ export default function ApplicationDetail({
                   <div className="flex flex-wrap gap-2.5">
                     <button
                       type="button"
-                      disabled={saving || aiLoading}
+                      disabled={!canAct || saving || aiLoading}
                       onClick={() =>
                         patchApplication({
                           action: "final_decision",
                           decision: "APPROVED",
                           decisionNotes:
-                            decisionNotes ||
+                            decisionNotes.trim() ||
                             "ಹಂತ 1 ಮತ್ತು ಹಂತ 2ರ ವರದಿಗಳ ಆಧಾರದ ಮೇಲೆ ಅನುಮೋದಿಸಲಾಗಿದೆ.",
                           noticeDraft:
-                            noticeDraft ||
+                            noticeDraft.trim() ||
                             `ಪ್ರಿಯ ${application.applicantName}, ನಿಮ್ಮ ${cert.kn} ಅರ್ಜಿ (${application.rdNumber}) ಅನುಮೋದನೆಯಾಗಿದೆ.`,
                         })
                       }
-                      className="h-11 px-4 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-11 px-4 rounded-xl bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>{isEn ? "Approve (ಅನುಮೋದಿಸಿ)" : "ಅನುಮೋದಿಸಿ (Approve)"}</span>
+                      {saving ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4" />
+                      )}
+                      <span>{isEn ? "Approve" : "ಅನುಮೋದಿಸಿ (Approve)"}</span>
                     </button>
 
                     <button
                       type="button"
-                      disabled={saving || aiLoading}
+                      disabled={!canAct || saving || aiLoading}
                       onClick={() => {
                         if (pendingDecisionMode === "RETURNED" || noticeDraft.trim()) {
+                          if (!noticeDraft.trim() && !decisionNotes.trim()) {
+                            setValidationError(
+                              isEn
+                                ? "Please enter a return reason or citizen notice before returning."
+                                : "ಹಿಂತಿರುಗಿಸುವ ಮುನ್ನ ದಯವಿಟ್ಟು ಕಾರಣ ಅಥವಾ ನಾಗರಿಕ ನೋಟಿಸ್ ಪಠ್ಯವನ್ನು ನಮೂದಿಸಿ."
+                            );
+                            return;
+                          }
                           patchApplication({
                             action: "final_decision",
                             decision: "RETURNED",
                             decisionNotes:
-                              decisionNotes ||
+                              decisionNotes.trim() ||
                               "ತಿದ್ದುಪಡಿಗಾಗಿ ಅರ್ಜಿದಾರರಿಗೆ ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ.",
-                            noticeDraft,
+                            noticeDraft: noticeDraft.trim(),
                           });
                         } else {
                           prepareTahsildarAction("RETURNED");
                         }
                       }}
-                      className="h-11 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-11 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <RotateCcw className="w-4 h-4" />
+                      {saving || (aiLoading && pendingDecisionMode === "RETURNED") ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <RotateCcw className="w-4 h-4" />
+                      )}
                       <span>
                         {pendingDecisionMode === "RETURNED"
                           ? isEn
@@ -1123,24 +1410,36 @@ export default function ApplicationDetail({
 
                     <button
                       type="button"
-                      disabled={saving || aiLoading}
+                      disabled={!canAct || saving || aiLoading}
                       onClick={() => {
                         if (pendingDecisionMode === "REJECTED" || noticeDraft.trim()) {
+                          if (!noticeDraft.trim() && !decisionNotes.trim()) {
+                            setValidationError(
+                              isEn
+                                ? "Please enter a rejection reason or citizen notice before rejecting."
+                                : "ತಿರಸ್ಕರಿಸುವ ಮುನ್ನ ದಯವಿಟ್ಟು ಕಾರಣ ಅಥವಾ ನಾಗರಿಕ ನೋಟಿಸ್ ಪಠ್ಯವನ್ನು ನಮೂದಿಸಿ."
+                            );
+                            return;
+                          }
                           patchApplication({
                             action: "final_decision",
                             decision: "REJECTED",
                             decisionNotes:
-                              decisionNotes ||
+                              decisionNotes.trim() ||
                               "ನಿಯಮಾನುಸಾರ ಅರ್ಹತೆ ಇಲ್ಲದ ಕಾರಣ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ.",
-                            noticeDraft,
+                            noticeDraft: noticeDraft.trim(),
                           });
                         } else {
                           prepareTahsildarAction("REJECTED");
                         }
                       }}
-                      className="h-11 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-11 px-4 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <XCircle className="w-4 h-4" />
+                      {saving || (aiLoading && pendingDecisionMode === "REJECTED") ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <XCircle className="w-4 h-4" />
+                      )}
                       <span>
                         {pendingDecisionMode === "REJECTED"
                           ? isEn
@@ -1198,6 +1497,8 @@ export default function ApplicationDetail({
             step={activeStep}
             lang={lang}
             loading={aiLoading}
+            disabled={!canAct || saving}
+            disabledHint={guardrailMessage}
             result={aiResult}
             onRequestAI={() =>
               requestAI(
@@ -1208,7 +1509,7 @@ export default function ApplicationDetail({
                   : "step3_brief"
               )
             }
-            onApplySuggestion={isTerminal ? undefined : handleApplySuggestion}
+            onApplySuggestion={!canAct ? undefined : handleApplySuggestion}
           />
 
           {/* Persistent Audit Trail */}
@@ -1227,7 +1528,7 @@ export default function ApplicationDetail({
             </div>
 
             <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
-              {[...application.auditLogs].reverse().map((item) => (
+              {application.auditLogs.map((item) => (
                 <div
                   key={item.id}
                   className="relative pl-4 border-l-2 border-[#BFD8DD] space-y-1"
@@ -1245,7 +1546,8 @@ export default function ApplicationDetail({
                     )}
                   </div>
                   <div className="text-[11px] text-[#5C6670]">
-                    {item.actorName} ({item.actorRoleKn}) •{" "}
+                    {item.actorName} (
+                    {formatAuditRole(item.actorRole, item.actorRoleKn, isEn)}) •{" "}
                     {new Date(item.createdAt).toLocaleString("en-IN", {
                       dateStyle: "medium",
                       timeStyle: "short",

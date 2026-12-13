@@ -8,9 +8,23 @@ import { WorkflowStep } from "@/types/application";
 
 export async function POST(req: NextRequest) {
   try {
+    const sessionUser = await getSessionUser();
+    if (!sessionUser) {
+      return NextResponse.json(
+        {
+          error: "ದಯವಿಟ್ಟು ಮೊದಲು ಲಾಗಿನ್ ಆಗಿ",
+          errorEn: "Please sign in first.",
+        },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     const applicationId = String(body.applicationId || "");
-    const step = (Number(body.step) || 1) as WorkflowStep;
+    const rawStep = Number(body.step);
+    const step = (rawStep === 1 || rawStep === 2 || rawStep === 3
+      ? rawStep
+      : 1) as WorkflowStep;
     const mode = (body.mode || `step${step}_check`) as AIMode;
     const extraInput =
       typeof body.extraInput === "string" ? body.extraInput : undefined;
@@ -49,7 +63,6 @@ export async function POST(req: NextRequest) {
       extraInput,
     });
 
-    const sessionUser = await getSessionUser();
     const aiJson = result as unknown as Prisma.InputJsonValue;
 
     const updateData: Prisma.ApplicationUpdateInput = {};
