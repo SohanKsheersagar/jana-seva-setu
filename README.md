@@ -9,14 +9,11 @@
 
 ## 1. The Problem Chosen & Who It Affects
 
-Every year, millions of citizens in Karnataka apply for **Income**, **Caste & Income (Form F)**, and **Residence** certificates through **Nadakacheri / Atalji Janasnehi Kendra (AJK)** portals under the **Sakala Services Guarantee Act** (21-day SLA for Income & Caste/Income Form F; 14-day SLA for Residence).
+Karnataka’s Nadakacheri centres handle income, caste and income (Form F), and residence certificates. I chose income certificates for the walkthrough because the application moves through document scrutiny, a field visit, and a signing decision. [Government of Karnataka service and Sakala schedule](https://kla.kar.nic.in/council/Replies/unstarred/05072023/usq142%2805072023%29.pdf#page=8)
 
-On the ground, three frontline roles absorb the friction of slow, English-heavy legacy systems and paper *Mahajar* registers:
-1. **Caseworker / Operator (ವಿಷಯ ನಿರ್ವಾಹಕರು):** Receives citizen applications and scanned attachments, but lacks automated cross-checking to spot spelling or income mismatches across Ration Card, School TC, and RTCs before forwarding files.
-2. **Village Accountant / Field Officer (ಗ್ರಾಮ ಆಡಳಿತಾಧಿಕಾರಿ - VA):** Travels across villages for ground verification, scribbles rough Kannada/Kanglish notes on paper or mobile, and later spends 15–20 minutes typing formal Kannada *ಸ್ಥಳ ಪರಿಶೀಲನಾ ವರದಿ* (Field Verification Reports) on desktop portals.
-3. **Deputy Tahsildar / Tahsildar (ತಹಶೀಲ್ದಾರ್):** Reviews hundreds of files daily without a consolidated risk brief, making it easy to miss contradictions between declared values and field findings—or resulting in vague return/rejection notices that force citizens to make repeat visits to Nadakacheri centers.
+District Tumakuru describes an operator routing the case to a Village Accountant or Revenue Inspector for physical verification, then a caseworker passing the returned report to the relevant signing officer. JanaSeva Setu combines the routing and caseworker checks into three stages for the demo. The **Tahsildar** role represents the signing stage. The official signing authority can vary by service. [District Tumakuru income certificate procedure](https://tumkur.nic.in/en/service/apply-for-income-certificate/)
 
-**JanaSeva Setu** is built Kannada-first (with an instant **ಕನ್ನಡ / English** toggle in the header for non-Kannada evaluators) so frontline officers work naturally in administrative Kannada while Sakala urgency, cross-step context, and auditability remain airtight.
+The operator needs a record of which documents were checked. The Village Accountant needs a quick way to capture observations in Kannada during a visit. The signing officer needs to see the evidence and the reason for any missing or conflicting details. The application keeps the queue, notes and handoffs together. Evaluators can switch to English from the header.
 
 ---
 
@@ -50,7 +47,7 @@ flowchart LR
 ```
 
 1. **Step 1 — Document Scrutiny (`CASEWORKER` / ವಿಷಯ ನಿರ್ವಾಹಕರು):**
-   Dynamic checklist tailored to `certificateType` (Masked Aadhaar, Ration Card, Income Proof/RTC, School TC, Utility Bill/House Tax Receipt). Officers mark each document `Verified`, `Mismatch`, or `Unclear`, run **AI ದಾಖಲೆ ಪರಿಶೀಲನೆ (AI Document Check)**, and either **Forward to VA** or **Return to Citizen**.
+   Dynamic checklist tailored to `certificateType` (Masked Aadhaar, Ration Card, Income Proof/RTC, School TC, Utility Bill/House Tax Receipt). Officers mark each document `Verified`, `Mismatch`, or `Unclear`, record per-document notes, run **AI ದಾಖಲೆ ಪರಿಶೀಲನೆ (AI Document Check)**, and either **Forward to VA** or **Return to Citizen**.
 2. **Step 2 — Field Verification (`VA` / ಗ್ರಾಮ ಆಡಳಿತಾಧಿಕಾರಿ):**
    Mobile-friendly field verification screen with visit date, GPS capture, local witness details, observed household income/status, and **Kannada Voice-to-Report** (Web Speech API `kn-IN` microphone + text fallback). AI turns rough Kannada/Kanglish notes into a formal Kannada **ಸ್ಥಳ ಪರಿಶೀಲನಾ ವರದಿ** and cross-checks it against Step 1 findings.
 3. **Step 3 — Final Decision & Sign-Off (`TAHSILDAR` / ತಹಶೀಲ್ದಾರ್):**
@@ -68,20 +65,22 @@ AI acts strictly as an **advisory copilot** with full cross-step memory (every c
 |---|---|---|---|
 | **Step 1 (Caseworker)** | **AI Document Scrutiny** | Spots spelling mismatches (e.g., Ration Card vs School TC) or income conflicts in Kannada and recommends `Forward to VA` or `Return`. | Caseworker inspects originals and clicks Forward or Return. |
 | **Step 2 (VA)** | **Kannada Voice-to-Report + Step 1 Cross-Check** | Eliminates slow mobile typing by turning `kn-IN` speech or rough Kanglish notes into formal administrative Kannada and flagging contradictions with Step 1. | VA edits the formal report and submits to Tahsildar. |
-| **Step 3 (Tahsildar)** | **3-Bullet Decision Brief & Notice Drafter** | Surfaces buried conflicts (e.g., declared ₹90,000 vs VA-observed ₹2,40,000) in 3 seconds and drafts polite, actionable Kannada return/rejection notices. | Tahsildar reviews, edits the notice if needed, and clicks Approve / Return / Reject. |
+| **Step 3 (Tahsildar)** | **3-Bullet Decision Brief & Notice Drafter** | Surfaces material differences (e.g., declared ₹90,000 vs field-observed ₹2,40,000) and drafts an editable Kannada return or rejection notice. | Tahsildar reviews, edits the notice if needed, and clicks Approve / Return / Reject. |
 
 ---
 
 ## 4. How We Measure Impact & Why It Will Work
 
-| Metric | Current Ground Reality | Target Impact | Measurement Method |
-|---|---|---|---|
-| **Sakala SLA Breach Rate** | Unsorted queues cause last-day rush & breaches | **-35% to -45% breach reduction** | `%` of applications decided within 14/21-day `dueDate` in `Application` table |
-| **Application Return / Rework Rate** | Vague return reasons trigger repeat citizen visits | **-30% repeat returns** | `%` of `RETURNED` applications resolved on first resubmission |
-| **VA Time per Field Report** | 15–20 min typing paper notes into desktop portals | **< 3 min per report** | Timestamp delta from Step 2 open to `FIELD_VERIFIED` `AuditLog` event |
-| **Tahsildar Review Time per File** | Reading fragmented remarks across tabs | **< 90 sec per file** | Time from Step 3 brief generation to `step3DecidedAt` |
+Compare a small pilot with the existing process using comparable case types. Record the baseline first and report the sample size.
 
-**Why it will work:** It mirrors the actual Karnataka Revenue Department hierarchy (`Caseworker → VA → Tahsildar`), uses real administrative Kannada terminology (*ಸ್ಥಳ ಪರಿಶೀಲನಾ ವರದಿ*, *ನಿರ್ಣಯ ಸಾರಾಂಶ*, *ತಿದ್ದುಪಡಿಗೆ ಹಿಂತಿರುಗಿಸಿ*), supports voice capture in the field (`kn-IN`), and keeps officers legally accountable for every sign-off.
+| Metric | Pilot measurement |
+|---|---|
+| On-time decisions | Share of final decisions on or before the recorded `dueDate`, plus the number of open overdue cases. |
+| Repeat returns | Share of returned cases that receive another return after correction, measured from the audit trail. |
+| VA report preparation time | Observe elapsed time from starting the report to submission. Compare medians before and after introducing the Kannada formatter. |
+| Signing officer review time | Observe elapsed time from opening the case to a decision. Also track how often officers have to revise AI drafts or request missing evidence. |
+
+The queue helps workers select a case, Kannada capture reduces retyping in the field, and shared evidence helps signing officers make a decision without reconstructing the preceding steps. These are hypotheses to test in a pilot.
 
 ---
 
@@ -90,12 +89,12 @@ AI acts strictly as an **advisory copilot** with full cross-step memory (every c
 1. **Next.js App Router + TypeScript + Tailwind CSS:** Unified fullstack codebase with responsive mobile-first layouts for Village Accountants in the field and crisp multi-column review workspaces for Tahsildars.
 2. **Prisma ORM + Serverless PostgreSQL (Neon on Vercel):**
    - Models `User`, `Application`, `DocumentCheck`, and `AuditLog` in `prisma/schema.prisma` using `DATABASE_URL` (pooled) and `DIRECT_URL` (direct migrations).
-   - Serverless-safe Prisma singleton (`src/lib/prisma.ts`) and `"postinstall": "prisma generate"` in `package.json` for zero-error Vercel builds.
+   - Serverless-safe Prisma singleton (`src/lib/prisma.ts`) and `"postinstall": "prisma generate"` in `package.json` to generate Prisma Client at install time.
    - Idempotent seeding (`prisma/seed.ts` + auto-seed check + **Reset Demo Data** button) pre-populating **7 realistic Karnataka sample cases** across Bengaluru Rural, Mysuru, Mandya, and Bengaluru Urban taluks — with pending cases ready at every step (`Step 1` Caseworker, `Step 2` VA, and `Step 3` Tahsildar) out of the box.
 3. **Structured JSON i18n (`src/messages/kn.json` & `src/messages/en.json`):**
    - Built Kannada-first using `Noto Sans Kannada` + `Plus Jakarta Sans` via `next/font/google`, backed by structured locale dictionaries (`src/messages/kn.json` as primary administrative Kannada, `src/messages/en.json` for evaluators), a type-safe `useTranslations()` React Context with `localStorage` persistence (`src/i18n/I18nProvider.tsx`), `Intl.NumberFormat`/`Intl.DateTimeFormat` formatting, and seeded transliteration mappings (`src/lib/localeDisplay.ts`).
    - No URL-prefix routing middleware is needed, keeping `?app=<id>` deep links intact while making expansion to additional Indian states or languages (e.g., `hi.json`, `te.json`, `ta.json`, `mr.json`) as simple as adding a new JSON file in `src/messages/`.
-4. **Server-Side Gemini AI (`@google/genai`) with Full Audit Context & Fallback:** Calls `gemini-3.5-flash-lite` via `/api/ai` passing the entire `AuditLog` timeline, and automatically falls back to a context-aware Kannada rule engine if `GEMINI_API_KEY` is not set.
+4. **Server-Side Gemini AI (`@google/genai`) with Full Audit Context & Fallback:** Calls `gemini-3.5-flash-lite` via `/api/ai` passing the entire `AuditLog` timeline, with a second Gemini model available on retry. When the key is absent or Gemini is unavailable, the same workflow uses a rule-based Kannada draft.
 5. **Evaluator-Friendly Signed Cookie Auth + Role Switcher:** HMAC-SHA256 signed HTTP-only cookies (`AUTH_SECRET`) backed by the `User` table, paired with pre-filled demo credentials and an instant header Role Switcher.
 
 ---
