@@ -4,6 +4,8 @@
 
 > **Live Deployment (Vercel):** [https://jana-seva-setu.vercel.app](https://jana-seva-setu.vercel.app)  
 > **Demo Credentials:** Pre-filled on the login card (`Password: seva2026` for all 3 officer roles, plus an in-header **Role Switcher** so evaluators can test every step without logging out).
+>
+> **[Narrated demo video (MP4)](https://github.com/SohanKsheersagar/jana-seva-setu/releases/download/demo-walkthrough/JanaSeva-Setu-Walkthrough.mp4)** · 1 min 43 sec
 
 ---
 
