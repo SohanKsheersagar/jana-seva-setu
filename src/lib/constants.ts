@@ -136,7 +136,6 @@ export interface ChecklistTemplateItem {
   docKey: string;
   nameKn: string;
   nameEn: string;
-  placeholderRef: (input: { rationCardNo: string; aadhaarLast4: string }) => string;
   defaultSummaryKn: (input: {
     applicantName: string;
     village: string;
@@ -162,7 +161,6 @@ export function buildDynamicChecklistTemplates(
     docKey: "aadhaar",
     nameKn: "ಆಧಾರ್ ಕಾರ್ಡ್ (Masked)",
     nameEn: "Aadhaar Card (Masked)",
-    placeholderRef: ({ aadhaarLast4 }) => `XXXX-XXXX-${aadhaarLast4}`,
     defaultSummaryKn: ({ applicantName, village, taluk }) =>
       `ಹೆಸರು: ${applicantName}, ವಿಳಾಸ: ${village}, ${taluk}`,
     defaultSummaryEn: ({ applicantName, village, taluk }) =>
@@ -173,11 +171,10 @@ export function buildDynamicChecklistTemplates(
     docKey: "ration_card",
     nameKn: "ಪಡಿತರ ಚೀಟಿ (Ration Card)",
     nameEn: "Ration Card",
-    placeholderRef: ({ rationCardNo }) => rationCardNo,
     defaultSummaryKn: ({ applicantName, declaredAnnualIncome }) =>
-      `ಕುಟುಂಬದ ಸದಸ್ಯರು: ${applicantName}; ನಮೂದಿತ ಆದಾಯ: ₹${declaredAnnualIncome.toLocaleString("en-IN")}`,
+      `ನಮೂದಿತ ಅರ್ಜಿದಾರ: ${applicantName}; ಘೋಷಿತ ಆದಾಯ: ₹${declaredAnnualIncome.toLocaleString("en-IN")}`,
     defaultSummaryEn: ({ applicantName, declaredAnnualIncome }) =>
-      `Member: ${applicantName}; Recorded household income: ₹${declaredAnnualIncome.toLocaleString("en-IN")}`,
+      `Declared applicant: ${applicantName}; Declared household income: ₹${declaredAnnualIncome.toLocaleString("en-IN")}`,
   };
 
   if (type === "INCOME") {
@@ -188,11 +185,10 @@ export function buildDynamicChecklistTemplates(
         docKey: "income_proof",
         nameKn: "ಆದಾಯ ಪುರಾವೆ / ಕೃಷಿ ಪಹಣಿ (RTC)",
         nameEn: "Income Proof / Land RTC",
-        placeholderRef: () => "RTC-SY-2026-41",
         defaultSummaryKn: ({ declaredAnnualIncome, village }) =>
           `${village} ಗ್ರಾಮದ ಆದಾಯ ಘೋಷಣೆ/ಪಹಣಿ ವಿವರ: ₹${declaredAnnualIncome.toLocaleString("en-IN")}`,
         defaultSummaryEn: ({ declaredAnnualIncome, village }) =>
-          `Declared income / RTC extract at ${village}: ₹${declaredAnnualIncome.toLocaleString("en-IN")}`,
+          `Application declaration at ${village}: ₹${declaredAnnualIncome.toLocaleString("en-IN")}`,
       },
     ];
   }
@@ -205,17 +201,15 @@ export function buildDynamicChecklistTemplates(
         docKey: "school_tc",
         nameKn: "ಶಾಲಾ ವರ್ಗಾವಣೆ ಪ್ರಮಾಣ ಪತ್ರ (School TC)",
         nameEn: "School Transfer Certificate (TC)",
-        placeholderRef: () => "TC-ED-2022-884",
         defaultSummaryKn: ({ applicantName, casteCategory }) =>
-          `ಹೆಸರು: ${applicantName}; ಶಾಲಾ ದಾಖಲೆ ಪ್ರವರ್ಗ: ${casteCategory || "ನಮೂದಿಸಲಾಗಿದೆ"}`,
+          `ಹೆಸರು: ${applicantName}; ಘೋಷಿತ ಪ್ರವರ್ಗ: ${casteCategory || "ನಮೂದಿಸಿಲ್ಲ"}`,
         defaultSummaryEn: ({ applicantName, casteCategory }) =>
-          `Student: ${applicantName}; Recorded category: ${casteCategory || "Specified"}`,
+          `Applicant: ${applicantName}; Declared category: ${casteCategory || "Not provided"}`,
       },
       {
         docKey: "income_proof",
         nameKn: "ಕುಟುಂಬದ ಆದಾಯ ಪ್ರಮಾಣ / ಪಹಣಿ (RTC)",
         nameEn: "Family Income Proof / RTC",
-        placeholderRef: () => "INC-REF-2026-19",
         defaultSummaryKn: ({ declaredAnnualIncome }) =>
           `ಘೋಷಿತ ವಾರ್ಷಿಕ ಆದಾಯ: ₹${declaredAnnualIncome.toLocaleString("en-IN")}`,
         defaultSummaryEn: ({ declaredAnnualIncome }) =>
@@ -232,11 +226,10 @@ export function buildDynamicChecklistTemplates(
       docKey: "utility_bill",
       nameKn: "ವಿದ್ಯುತ್ ಬಿಲ್ / ಮನೆ ತೆರಿಗೆ ರಸೀದಿ",
       nameEn: "Utility Bill / House Tax Receipt",
-      placeholderRef: () => "BESCOM-RR-7741",
       defaultSummaryKn: ({ village, yearsOfResidence }) =>
-        `${village} ವಿಳಾಸದಲ್ಲಿ ${yearsOfResidence || 5}+ ವರ್ಷಗಳ ನಿರಂತರ ಬಳಕೆ ದಾಖಲೆ`,
+        `${village} ವಿಳಾಸದಲ್ಲಿ ಘೋಷಿತ ವಾಸಾವಧಿ: ${yearsOfResidence ?? "ನಮೂದಿಸಿಲ್ಲ"}`,
       defaultSummaryEn: ({ village, yearsOfResidence }) =>
-        `Continuous utility/tax record at ${village} for ${yearsOfResidence || 5}+ years`,
+        `Declared years of residence at ${village}: ${yearsOfResidence ?? "Not provided"}`,
     },
   ];
 }

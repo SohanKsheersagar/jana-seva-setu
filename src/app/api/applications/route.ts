@@ -1,78 +1,88 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { createNewApplication, listApplications } from "@/lib/applications";
+import { createNewApplication } from "@/lib/applicationIntake";
+import { listApplications } from "@/lib/applications";
+import { buildDynamicChecklistTemplates } from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
 import { seedSampleApplications } from "@/lib/seedData";
-import { CertificateType } from "@/types/application";
 
 export async function GET() {
+  if (!(await getSessionUser())) return signInRequired();
   try {
-    const applications = await listApplications();
-    return NextResponse.json({ applications });
+    return NextResponse.json({ applications: await listApplications() });
   } catch (err) {
     console.error("GET /api/applications error:", err);
-    return NextResponse.json(
-      { error: "ಅರ್ಜಿಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "ಅರ್ಜಿಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ" }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json();
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) return signInRequired();
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) return invalidIntake();
 
+  try {
     if (body.action === "reset") {
       await seedSampleApplications(prisma, { reset: true });
-      const applications = await listApplications();
-      return NextResponse.json({ applications, reset: true });
+      return NextResponse.json({ applications: await listApplications(), reset: true });
     }
 
-    if (!body.applicantName || !body.certificateType) {
-      return NextResponse.json(
-        { error: "ಅರ್ಜಿದಾರರ ಹೆಸರು ಮತ್ತು ಪ್ರಮಾಣಪತ್ರದ ವಿಧ ಅಗತ್ಯವಿದೆ" },
-        { status: 400 }
-      );
+    const { certificateType } = body;
+    const read = (key: string) => typeof body[key] === "string" ? body[key].trim() : "";
+    const applicantName = read("applicantName");
+    const aadhaarLast4 = read("aadhaarLast4");
+    const income = body.declaredAnnualIncome == null ? 120000 : Number(body.declaredAnnualIncome);
+    const years = body.yearsOfResidence == null || body.yearsOfResidence === "" ? undefined : Number(body.yearsOfResidence);
+    if (
+      (certificateType !== "INCOME" && certificateType !== "CASTE_INCOME" && certificateType !== "RESIDENCE") ||
+      !applicantName || (body.aadhaarLast4 != null && (typeof body.aadhaarLast4 !== "string" || (aadhaarLast4 && !/^\d{4}$/.test(aadhaarLast4)))) ||
+      !Number.isInteger(income) || income < 0 || income > 2147483647 ||
+      (years !== undefined && (!Number.isInteger(years) || years < 0 || years > 150))
+    ) return invalidIntake();
+
+    const documentRefs: Record<string, string> = {};
+    for (const { docKey } of buildDynamicChecklistTemplates(certificateType)) {
+      if (docKey === "aadhaar" || docKey === "ration_card") continue;
+      const ref = body.documentRefs?.[docKey];
+      if (ref === undefined) continue;
+      if (typeof ref !== "string" || ref.length > 160) return invalidIntake();
+      documentRefs[docKey] = ref.trim();
     }
 
-    const sessionUser = await getSessionUser();
-
-    const created = await createNewApplication(
-      {
-        certificateType: body.certificateType as CertificateType,
-        applicantName: String(body.applicantName).trim(),
-        fatherOrSpouseName: String(body.fatherOrSpouseName || "ನಮೂದಿಸಲಾಗಿಲ್ಲ").trim(),
-        mobile: String(body.mobile || "9845000000").trim(),
-        aadhaarLast4: String(body.aadhaarLast4 || "1234").slice(-4),
-        rationCardNo: String(body.rationCardNo || "KA-RC-2026-101").trim(),
-        village: String(body.village || "ವಿಜಯಪುರ").trim(),
-        hobli: String(body.hobli || body.village || "ವಿಜಯಪುರ").trim(),
-        taluk: String(body.taluk || "ದೇವನಹಳ್ಳಿ").trim(),
-        district: String(body.district || "ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ").trim(),
-        declaredAnnualIncome: Number(body.declaredAnnualIncome) || 120000,
-        casteCategory: body.casteCategory ? String(body.casteCategory) : undefined,
-        yearsOfResidence: body.yearsOfResidence
-          ? Number(body.yearsOfResidence)
-          : undefined,
-        purposeKn: String(body.purposeKn || "ಸರ್ಕಾರಿ ಸೇವೆ").trim(),
-        purposeEn: body.purposeEn ? String(body.purposeEn) : undefined,
-      },
-      sessionUser
-        ? {
-            id: sessionUser.id,
-            nameKn: sessionUser.nameKn,
-            role: sessionUser.role,
-            roleKn: sessionUser.roleKn,
-          }
-        : undefined
-    );
-
-    return NextResponse.json({ application: created }, { status: 201 });
+    const village = read("village") || "ವಿಜಯಪುರ";
+    const application = await createNewApplication({
+      certificateType,
+      applicantName,
+      fatherOrSpouseName: read("fatherOrSpouseName"),
+      mobile: read("mobile"),
+      aadhaarLast4,
+      rationCardNo: read("rationCardNo"),
+      village,
+      hobli: read("hobli") || village,
+      taluk: read("taluk") || "ದೇವನಹಳ್ಳಿ",
+      district: read("district") || "ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ",
+      declaredAnnualIncome: income,
+      casteCategory: certificateType === "CASTE_INCOME" ? read("casteCategory") : undefined,
+      yearsOfResidence: certificateType === "RESIDENCE" ? years : undefined,
+      purposeKn: read("purposeKn") || "ಸರ್ಕಾರಿ ಸೇವೆ",
+      purposeEn: read("purposeEn"),
+      documentRefs,
+    }, sessionUser);
+    return NextResponse.json({ application }, { status: 201 });
   } catch (err) {
     console.error("POST /api/applications error:", err);
-    return NextResponse.json(
-      { error: "ಅರ್ಜಿ ದಾಖಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "ಅರ್ಜಿ ದಾಖಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ" }, { status: 500 });
   }
+}
+
+function signInRequired() {
+  return NextResponse.json({ error: "ದಯವಿಟ್ಟು ಮೊದಲು ಲಾಗಿನ್ ಆಗಿ", errorEn: "Please sign in first." }, { status: 401 });
+}
+
+function invalidIntake() {
+  return NextResponse.json({
+    error: "ಅರ್ಜಿಯ ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ. ಆಧಾರ್‌ನ ಕೊನೆಯ ನಾಲ್ಕು ಅಂಕೆಗಳನ್ನು ಮಾತ್ರ ನಮೂದಿಸಿ.",
+    errorEn: "Check the application details. Enter only the last four digits of Aadhaar.",
+  }, { status: 400 });
 }

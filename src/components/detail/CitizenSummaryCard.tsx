@@ -72,12 +72,14 @@ export default function CitizenSummaryCard({
         </div>
 
         <div className="bg-[#FAF9F6] border border-[#E5E0D5] rounded-xl p-3.5 min-w-[240px] space-y-1 text-xs">
-          <div className="flex justify-between gap-3">
-            <span className="text-[#64748B]">{t("detail.declaredIncome")}</span>
-            <span className="font-bold text-[#1C242B]">
-              {formatCurrencyINR(application.declaredAnnualIncome)}
-            </span>
-          </div>
+          {application.certificateType !== "RESIDENCE" && (
+            <div className="flex justify-between gap-3">
+              <span className="text-[#64748B]">{t("detail.declaredIncome")}</span>
+              <span className="font-bold text-[#1C242B]">
+                {formatCurrencyINR(application.declaredAnnualIncome)}
+              </span>
+            </div>
+          )}
           {display.casteCategory && (
             <div className="flex justify-between gap-3">
               <span className="text-[#64748B]">{t("detail.category")}</span>
@@ -86,7 +88,7 @@ export default function CitizenSummaryCard({
               </span>
             </div>
           )}
-          {application.yearsOfResidence && (
+          {application.yearsOfResidence != null && (
             <div className="flex justify-between gap-3">
               <span className="text-[#64748B]">
                 {t("detail.residenceYears")}

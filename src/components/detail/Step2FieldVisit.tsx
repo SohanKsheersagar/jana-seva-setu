@@ -1,12 +1,12 @@
 "use client";
 
-import React from "react";
-import { MapPin, Mic, MicOff, Save, ArrowRight, Loader2 } from "lucide-react";
+import { MapPin, Save, ArrowRight, Loader2, Sparkles } from "lucide-react";
+import type { CertificateType } from "@/types/application";
+import { FIELD_REPORT_FIELDS, cleanServiceFields, normalizeDigits } from "@/lib/fieldReport";
 import { useTranslations } from "@/i18n/I18nProvider";
-import { useKannadaSpeech } from "./useKannadaSpeech";
+import FieldVoiceNotes from "./FieldVoiceNotes";
 
-interface Step2FieldVisitProps {
-  step1Remarks: string;
+export interface FieldVisitValues {
   visitDate: string;
   locationTag: string;
   witnessName: string;
@@ -14,71 +14,68 @@ interface Step2FieldVisitProps {
   observedStatus: string;
   roughNotes: string;
   fieldReport: string;
+  serviceFields: Record<string, string>;
+}
+
+interface Step2FieldVisitProps {
+  certificateType: CertificateType;
+  step1Remarks: string;
+  values: FieldVisitValues;
   canAct: boolean;
   saving: boolean;
   aiLoading: boolean;
   isTerminal: boolean;
   validationError: string;
-  onChange: (field: string, value: string) => void;
+  onChange: (key: Exclude<keyof FieldVisitValues, "serviceFields">, value: string) => void;
+  onChangeService: (key: string, value: string) => void;
+  onAppendTranscript: (text: string) => void;
+  onFormat: () => void;
   onCaptureGPS: () => void;
   onValidationError: (msg: string) => void;
   onNotify: (msg: string) => void;
   onPatch: (payload: Record<string, unknown>) => void;
 }
 
+const inputClass = "w-full min-h-10 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm";
+const buttonClass = "min-h-10 px-3 rounded-xl bg-[#0F4C5C] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5";
+
 export default function Step2FieldVisit({
-  step1Remarks,
-  visitDate,
-  locationTag,
-  witnessName,
-  observedIncome,
-  observedStatus,
-  roughNotes,
-  fieldReport,
-  canAct,
-  saving,
-  aiLoading,
-  isTerminal,
-  validationError,
-  onChange,
-  onCaptureGPS,
-  onValidationError,
-  onNotify,
-  onPatch,
+  certificateType, step1Remarks, values, canAct, saving, aiLoading, isTerminal, validationError,
+  onChange, onChangeService, onAppendTranscript, onFormat, onCaptureGPS, onValidationError, onNotify, onPatch,
 }: Step2FieldVisitProps) {
   const { t } = useTranslations();
+  const disabled = !canAct || saving || aiLoading;
+  const residence = certificateType === "RESIDENCE";
+  const canFormat = Boolean(values.roughNotes.trim() || values.witnessName.trim() || values.observedStatus.trim() ||
+    values.observedIncome.trim() || Object.values(values.serviceFields).some((value) => value.trim()));
 
-  const { isListening, speechSupported, speechError, toggleVoiceInput } =
-    useKannadaSpeech({
-      canAct,
-      onTranscript: (spoken) =>
-        onChange("roughNotes", roughNotes ? `${roughNotes.trim()} ${spoken}` : spoken),
-      onNotify,
-    });
-
-  const handleSubmit = () => {
-    if (!roughNotes.trim() && !fieldReport.trim()) {
+  function submit(action: "complete_step2" | "save_step2") {
+    if (action === "complete_step2" && !values.roughNotes.trim() && !values.fieldReport.trim()) {
       onValidationError(t("step2.errMissingNotes"));
       return;
     }
-    if (
-      observedIncome.trim() !== "" &&
-      (!Number.isFinite(Number(observedIncome)) || Number(observedIncome) < 0)
-    ) {
+    const income = Number(normalizeDigits(values.observedIncome));
+    if (!residence && values.observedIncome.trim() && (!Number.isInteger(income) || income < 0 || income > 2147483647)) {
       onValidationError(t("step2.errNegativeIncome"));
       return;
     }
+    const serviceFields = cleanServiceFields(certificateType, values.serviceFields);
+    if (values.serviceFields.yearsAtAddress?.trim() && residence && !serviceFields.yearsAtAddress) {
+      onValidationError(t("fieldReport.invalidYears"));
+      return;
+    }
     onPatch({
-      action: "complete_step2",
-      step2VisitDate: visitDate,
-      step2LocationTag: locationTag,
-      step2WitnessName: witnessName.trim() || t("step2.defaultWitness"),
-      step2RoughNotes: roughNotes.trim(),
-      step2FieldReport: fieldReport.trim() || roughNotes.trim(),
-      step2ObservedStatus: observedStatus.trim(),
-      step2ObservedIncome: observedIncome,
+      action,
+      step2VisitDate: values.visitDate,
+      step2LocationTag: values.locationTag.trim(),
+      step2WitnessName: values.witnessName.trim(),
+      step2RoughNotes: values.roughNotes.trim(),
+      step2FieldReport: values.fieldReport.trim(),
+      step2ObservedStatus: values.observedStatus.trim(),
+      step2ObservedIncome: residence || !values.observedIncome.trim() ? null : income,
+      step2ServiceFields: serviceFields,
     });
-  };
+  }
 
   return (
     <>
@@ -89,219 +86,52 @@ export default function Step2FieldVisit({
         </h3>
         <p className="text-xs text-[#64748B] mt-0.5">{t("step2.subtitle")}</p>
       </div>
-
-      {step1Remarks && (
-        <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-[#334155]">
-          <span className="font-bold text-amber-900">
-            {t("step2.step1Note")}{" "}
-          </span>
-          {step1Remarks}
-        </div>
-      )}
-
+      {step1Remarks && <p className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs"><strong>{t("step2.step1Note")}</strong> {step1Remarks}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label className="block text-xs font-semibold text-[#334155] mb-1">
-            {t("step2.visitDate")}
-          </label>
-          <input
-            type="date"
-            disabled={!canAct || saving}
-            value={visitDate}
-            onChange={(e) => onChange("visitDate", e.target.value)}
-            className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm"
-          />
+        <FieldInput label={t("step2.visitDate")} type="date" disabled={disabled} value={values.visitDate} onChange={(e) => onChange("visitDate", e.target.value)} />
+        <div className="flex items-end gap-1.5">
+          <FieldInput label={t("step2.locationTag")} disabled={disabled} value={values.locationTag} onChange={(e) => onChange("locationTag", e.target.value)} />
+          {!isTerminal && <button type="button" disabled={disabled} onClick={onCaptureGPS} className="min-h-10 px-3 rounded-xl bg-slate-100 disabled:opacity-50 text-xs font-semibold shrink-0">{t("step2.gpsBtn")}</button>}
         </div>
-        <div>
-          <label className="block text-xs font-semibold text-[#334155] mb-1">
-            {t("step2.locationTag")}
-          </label>
-          <div className="flex gap-1.5">
-            <input
-              type="text"
-              disabled={!canAct || saving}
-              value={locationTag}
-              onChange={(e) => onChange("locationTag", e.target.value)}
-              className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-xs"
-            />
-            {!isTerminal && (
-              <button
-                type="button"
-                disabled={!canAct || saving}
-                onClick={onCaptureGPS}
-                className="h-11 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold text-[#0F4C5C] shrink-0 cursor-pointer"
-              >
-                {t("step2.gpsBtn")}
-              </button>
-            )}
-          </div>
-        </div>
+        <FieldInput label={t("step2.witnessLabel")} disabled={disabled} value={values.witnessName} onChange={(e) => onChange("witnessName", e.target.value)} />
+        {!residence && <FieldInput label={t("step2.observedIncomeLabel")} type="number" min={0} max={2147483647} disabled={disabled} value={values.observedIncome} onChange={(e) => onChange("observedIncome", e.target.value)} />}
+        <FieldInput label={t("step2.observedStatusLabel")} disabled={disabled} value={values.observedStatus} onChange={(e) => onChange("observedStatus", e.target.value)} />
+        {FIELD_REPORT_FIELDS[certificateType].map((key) => (
+          <FieldInput key={key} label={t(`fieldReport.${key}`)} inputMode={key === "yearsAtAddress" ? "numeric" : undefined} disabled={disabled} value={values.serviceFields[key] ?? ""} onChange={(e) => onChangeService(key, e.target.value)} />
+        ))}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label className="block text-xs font-semibold text-[#334155] mb-1">
-            {t("step2.witnessLabel")}
-          </label>
-          <input
-            type="text"
-            disabled={!canAct || saving}
-            placeholder={t("step2.witnessPlaceholder")}
-            value={witnessName}
-            onChange={(e) => onChange("witnessName", e.target.value)}
-            className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-[#334155] mb-1">
-            {t("step2.observedIncomeLabel")}
-          </label>
-          <input
-            type="number"
-            min="0"
-            disabled={!canAct || saving}
-            placeholder={t("step2.observedIncomePlaceholder")}
-            value={observedIncome}
-            onChange={(e) => {
-              onChange("observedIncome", e.target.value);
-              if (validationError) onValidationError("");
-            }}
-            className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm"
-          />
-        </div>
-      </div>
+      <FieldVoiceNotes disabled={disabled} canAct={canAct} isTerminal={isTerminal} value={values.roughNotes}
+        onChange={(value) => onChange("roughNotes", value)} onAppend={onAppendTranscript} onNotify={onNotify}>
+        {!isTerminal && <button type="button" disabled={disabled || !canFormat} onClick={onFormat} className={buttonClass}>
+          {aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+          {t("fieldReport.format", { service: t(`certificates.${certificateType}`) })}
+        </button>}
+      </FieldVoiceNotes>
 
-      <div>
-        <label className="block text-xs font-semibold text-[#334155] mb-1">
-          {t("step2.observedStatusLabel")}
-        </label>
-        <input
-          type="text"
-          disabled={!canAct || saving}
-          placeholder={t("step2.observedStatusPlaceholder")}
-          value={observedStatus}
-          onChange={(e) => onChange("observedStatus", e.target.value)}
-          className="w-full h-11 px-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm"
-        />
-      </div>
-
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-          <label className="text-xs font-semibold text-[#334155]">
-            {t("step2.roughNotesLabel")}
-          </label>
-          {!isTerminal && (
-            <button
-              type="button"
-              disabled={!canAct || saving}
-              onClick={toggleVoiceInput}
-              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                !canAct
-                  ? "opacity-50 cursor-not-allowed bg-slate-100 text-slate-500"
-                  : isListening
-                  ? "bg-red-600 text-white animate-pulse cursor-pointer"
-                  : "bg-[#0F4C5C]/10 text-[#0F4C5C] hover:bg-[#0F4C5C]/20 cursor-pointer"
-              }`}
-            >
-              {isListening ? (
-                <>
-                  <MicOff className="w-3.5 h-3.5" />
-                  <span>{t("step2.stopListening")}</span>
-                </>
-              ) : (
-                <>
-                  <Mic className="w-3.5 h-3.5" />
-                  <span>{t("step2.speakKannada")}</span>
-                </>
-              )}
-            </button>
-          )}
-        </div>
-
-        {(!speechSupported || speechError) && (
-          <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mb-2">
-            {speechError || t("step2.speechUnavailable")}
-          </p>
-        )}
-
-        <textarea
-          rows={2}
-          disabled={!canAct || saving}
-          value={roughNotes}
-          onChange={(e) => {
-            onChange("roughNotes", e.target.value);
-            if (validationError) onValidationError("");
-          }}
-          placeholder={t("step2.roughNotesPlaceholder")}
-          className="w-full p-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm"
-        />
-      </div>
-
-      <div>
-        <label className="block text-xs font-semibold text-[#334155] mb-1">
-          {t("step2.fieldReportLabel")}
-        </label>
-        <textarea
-          rows={4}
-          disabled={!canAct || saving}
-          value={fieldReport}
-          onChange={(e) => {
-            onChange("fieldReport", e.target.value);
-            if (validationError) onValidationError("");
-          }}
-          placeholder={t("step2.fieldReportPlaceholder")}
-          className="w-full p-3 rounded-xl border border-[#D4CFC4] bg-[#FAF9F6] disabled:opacity-70 text-sm"
-        />
-      </div>
-
-      {validationError && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
-          {validationError}
-        </div>
-      )}
-
+      <label className="block text-xs font-semibold text-[#334155]">
+        <span className="block mb-1">{t("step2.fieldReportLabel")}</span>
+        <textarea rows={6} disabled={disabled} value={values.fieldReport}
+          onChange={(e) => onChange("fieldReport", e.target.value)} placeholder={t("step2.fieldReportPlaceholder")} className={`${inputClass} p-3`} />
+      </label>
+      {validationError && <p role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">{validationError}</p>}
       {!isTerminal && (
         <div className="flex flex-wrap gap-2.5 pt-2">
-          <button
-            type="button"
-            disabled={!canAct || saving || aiLoading}
-            onClick={() =>
-              onPatch({
-                action: "save_step2",
-                step2VisitDate: visitDate,
-                step2LocationTag: locationTag,
-                step2WitnessName: witnessName,
-                step2RoughNotes: roughNotes,
-                step2FieldReport: fieldReport,
-                step2ObservedStatus: observedStatus,
-                step2ObservedIncome: observedIncome,
-              })
-            }
-            className="h-10 px-4 rounded-xl border border-[#0F4C5C] text-[#0F4C5C] hover:bg-[#0F4C5C]/5 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            {saving ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Save className="w-4 h-4" />
-            )}
-            <span>{t("step2.saveNotes")}</span>
+          <button type="button" disabled={disabled} onClick={() => submit("save_step2")} className={`${buttonClass} !bg-slate-100 !text-[#0F4C5C]`}>
+            <Save className="w-4 h-4" />{t("step2.saveNotes")}
           </button>
-
-          <button
-            type="button"
-            disabled={!canAct || saving || aiLoading}
-            onClick={handleSubmit}
-            className="h-10 px-4 rounded-xl bg-[#0F4C5C] hover:bg-[#0B3A47] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>{t("step2.submitReport")}</span>
-            {saving ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <ArrowRight className="w-4 h-4" />
-            )}
+          <button type="button" disabled={disabled} onClick={() => submit("complete_step2")} className={buttonClass}>
+            {t("step2.submitReport")}{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
           </button>
         </div>
       )}
     </>
   );
+}
+
+function FieldInput({ label, ...props }: { label: string } & React.ComponentProps<"input">) {
+  return <label className="block w-full text-xs font-semibold text-[#334155]">
+    <span className="block mb-1">{label}</span>
+    <input {...props} maxLength={500} className={inputClass} />
+  </label>;
 }

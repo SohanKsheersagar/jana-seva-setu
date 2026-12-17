@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApplicationDTO,
-  CertificateType,
+  ApplicationIntake,
   OfficerUser,
   UserRole,
 } from "@/types/application";
@@ -27,7 +27,7 @@ function isSameDay(iso?: string | null): boolean {
 }
 
 export default function HomePage() {
-  const { t } = useTranslations();
+  const { isEn, t } = useTranslations();
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
@@ -181,19 +181,7 @@ export default function HomePage() {
     }
   };
 
-  const handleCreateApplication = async (payload: {
-    certificateType: CertificateType;
-    applicantName: string;
-    fatherOrSpouseName: string;
-    mobile: string;
-    village: string;
-    taluk: string;
-    district: string;
-    declaredAnnualIncome: number;
-    casteCategory?: string;
-    yearsOfResidence?: number;
-    purposeKn: string;
-  }) => {
+  const handleCreateApplication = async (payload: ApplicationIntake) => {
     const res = await fetch("/api/applications", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -201,7 +189,7 @@ export default function HomePage() {
     });
     const data = await res.json();
     if (!res.ok || !data.application) {
-      throw new Error(t("errors.createApp"));
+      throw new Error((isEn ? data.errorEn : data.error) || t("errors.createApp"));
     }
     setApplications((prev) => [data.application, ...prev]);
     selectApp(data.application.id);

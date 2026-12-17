@@ -2,6 +2,32 @@ export type UserRole = "CASEWORKER" | "VA" | "TAHSILDAR";
 
 export type CertificateType = "INCOME" | "CASTE_INCOME" | "RESIDENCE";
 
+export interface ApplicationIntake {
+  certificateType: CertificateType;
+  applicantName: string;
+  fatherOrSpouseName: string;
+  mobile: string;
+  aadhaarLast4: string;
+  rationCardNo: string;
+  village: string;
+  hobli: string;
+  taluk: string;
+  district: string;
+  declaredAnnualIncome: number;
+  casteCategory?: string;
+  yearsOfResidence?: number;
+  purposeKn: string;
+  purposeEn?: string;
+  documentRefs?: Record<string, string>;
+}
+
+export type FieldReportDraft = {
+  witnessName?: string;
+  observedStatus?: string;
+  observedIncome?: number;
+  serviceFields?: Record<string, string>;
+};
+
 export type ApplicationStatus =
   | "PENDING"
   | "RETURNED"
@@ -79,6 +105,7 @@ export interface AIAssistResult {
   confidenceNoteEn: string;
   provider: "gemini" | "fallback";
   modelUsed?: string;
+  fieldDraft?: FieldReportDraft;
 }
 
 export interface ApplicationDTO {
@@ -131,6 +158,7 @@ export interface ApplicationDTO {
   step2FieldReport: string;
   step2ObservedIncome?: number | null;
   step2ObservedStatus: string;
+  step2ServiceFields?: Record<string, string>;
   step2AiCrossCheck?: AIAssistResult | null;
   step2CheckedAt?: string | null;
 

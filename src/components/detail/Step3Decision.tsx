@@ -12,6 +12,7 @@ import { ApplicationDTO } from "@/types/application";
 import { CERTIFICATE_META } from "@/lib/constants";
 import { formatCurrencyINR } from "@/lib/localeDisplay";
 import { useTranslations } from "@/i18n/I18nProvider";
+import ApprovedDocuments from "./ApprovedDocuments";
 
 interface Step3DecisionProps {
   application: ApplicationDTO;
@@ -105,10 +106,10 @@ export default function Step3Decision({
           <div className="font-bold text-[#0F4C5C]">
             {t("step3.priorStep2")}
           </div>
-          <p className="text-[#334155]">
+          <p className="text-[#334155] whitespace-pre-wrap">
             {application.step2FieldReport || t("step3.priorStep2Empty")}
           </p>
-          {application.step2ObservedIncome && (
+          {application.certificateType !== "RESIDENCE" && application.step2ObservedIncome != null && (
             <div className="text-[11px] font-bold text-[#C85A17]">
               {t("step3.observedIncome")}{" "}
               {formatCurrencyINR(application.step2ObservedIncome)}
@@ -188,73 +189,31 @@ export default function Step3Decision({
       {!isTerminal ? (
         <div className="space-y-3 pt-2 border-t border-[#EFECE6]">
           <div className="flex flex-wrap gap-2.5">
-            <button
-              type="button"
-              disabled={!canAct || saving || aiLoading}
-              onClick={() =>
-                onPatch({
-                  action: "final_decision",
-                  decision: "APPROVED",
-                  decisionNotes:
-                    decisionNotes.trim() ||
-                    "ಹಂತ 1 ಮತ್ತು ಹಂತ 2ರ ವರದಿಗಳ ಆಧಾರದ ಮೇಲೆ ಅನುಮೋದಿಸಲಾಗಿದೆ.",
-                  noticeDraft:
-                    noticeDraft.trim() ||
-                    `ಪ್ರಿಯ ${application.applicantName}, ನಿಮ್ಮ ${cert.kn} ಅರ್ಜಿ (${application.rdNumber}) ಅನುಮೋದನೆಯಾಗಿದೆ.`,
-                })
-              }
-              className="h-11 px-4 rounded-xl bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              {saving ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <CheckCircle2 className="w-4 h-4" />
-              )}
-              <span>{t("step3.approveBtn")}</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={!canAct || saving || aiLoading}
-              onClick={() => handleReturnOrReject("RETURNED")}
-              className="h-11 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              {saving || (aiLoading && pendingDecisionMode === "RETURNED") ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <RotateCcw className="w-4 h-4" />
-              )}
-              <span>
-                {pendingDecisionMode === "RETURNED"
-                  ? t("step3.confirmReturnBtn")
-                  : t("step3.returnBtn")}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              disabled={!canAct || saving || aiLoading}
-              onClick={() => handleReturnOrReject("REJECTED")}
-              className="h-11 px-4 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              {saving || (aiLoading && pendingDecisionMode === "REJECTED") ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <XCircle className="w-4 h-4" />
-              )}
-              <span>
-                {pendingDecisionMode === "REJECTED"
-                  ? t("step3.confirmRejectBtn")
-                  : t("step3.rejectBtn")}
-              </span>
-            </button>
+            {([
+              { decision: "APPROVED", icon: CheckCircle2, color: "bg-[#15803D] hover:bg-[#166534]", label: t("step3.approveBtn") },
+              { decision: "RETURNED", icon: RotateCcw, color: "bg-amber-600 hover:bg-amber-700", label: t(pendingDecisionMode === "RETURNED" ? "step3.confirmReturnBtn" : "step3.returnBtn") },
+              { decision: "REJECTED", icon: XCircle, color: "bg-red-600 hover:bg-red-700", label: t(pendingDecisionMode === "REJECTED" ? "step3.confirmRejectBtn" : "step3.rejectBtn") },
+            ] as const).map(({ decision, icon: Icon, color, label }) => (
+              <button key={decision} type="button" disabled={!canAct || saving || aiLoading}
+                className={`h-11 px-4 rounded-xl ${color} disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5`}
+                onClick={() => {
+                  if (decision !== "APPROVED") {
+                    handleReturnOrReject(decision);
+                    return;
+                  }
+                  onPatch({
+                    action: "final_decision",
+                    decision,
+                    decisionNotes: decisionNotes.trim() || "ಹಂತ 1 ಮತ್ತು ಹಂತ 2ರ ವರದಿಗಳ ಆಧಾರದ ಮೇಲೆ ಅನುಮೋದಿಸಲಾಗಿದೆ.",
+                    noticeDraft: noticeDraft.trim() || `ಪ್ರಿಯ ${application.applicantName}, ನಿಮ್ಮ ${cert.kn} ಅರ್ಜಿ (${application.rdNumber}) ಅನುಮೋದನೆಯಾಗಿದೆ.`,
+                  });
+                }}>
+                {saving || (aiLoading && pendingDecisionMode === decision) ? <Loader2 className="w-4 h-4 animate-spin" /> : <Icon className="w-4 h-4" />}
+                {label}
+              </button>
+            ))}
           </div>
-
-          {pendingDecisionMode && (
-            <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-              {t("step3.aiNoticeHint")}
-            </p>
-          )}
+          {pendingDecisionMode && <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{t("step3.aiNoticeHint")}</p>}
         </div>
       ) : (
         <div
@@ -272,6 +231,7 @@ export default function Step3Decision({
               : t("step3.rejectedBanner")}
           </div>
           <p>{application.step3DecisionNotes}</p>
+          {application.status === "APPROVED" && <ApprovedDocuments application={application} />}
           {application.step3NoticeDraft && (
             <p className="pt-1 border-t border-black/10 italic">
               {application.step3NoticeDraft}

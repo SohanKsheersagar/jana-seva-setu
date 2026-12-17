@@ -139,7 +139,9 @@
     "returnCitizen": "Return to Citizen",
     "forwardToVa": "Forward to VA (Step 2)",
     "errReturnRemarks": "Please enter scrutiny remarks explaining what the citizen needs to fix before returning.",
-    "defaultForwardRemark": "ದಾಖಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಗ್ರಾಮ ಆಡಳಿತಾಧಿಕಾರಿಗಳ ಸ್ಥಳ ಪರಿಶೀಲನೆಗೆ ಕಳುಹಿಸಲಾಗಿದೆ."
+    "defaultForwardRemark": "ದಾಖಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಗ್ರಾಮ ಆಡಳಿತಾಧಿಕಾರಿಗಳ ಸ್ಥಳ ಪರಿಶೀಲನೆಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.",
+    "noReference": "Reference not provided",
+    "officerNote": "Officer note"
   },
   "step2": {
     "title": "Step 2: Field Verification (Village Accountant)",
@@ -239,7 +241,13 @@
     "submit": "Register Application",
     "errName": "Please enter the applicant's name.",
     "errIncome": "Please enter a valid non-negative annual income.",
-    "errCreate": "Could not register application."
+    "errCreate": "Could not register application.",
+    "aadhaarLast4": "Aadhaar (last four digits only)",
+    "rationCardNo": "Ration Card number",
+    "hobli": "Hobli",
+    "taluk": "Taluk",
+    "district": "District",
+    "documentRefs": "Document references (optional)"
   },
   "errors": {
     "loadApps": "Failed to load applications.",
@@ -249,5 +257,42 @@
     "resetDemo": "Failed to reset demo data.",
     "resetDemoNetwork": "Network error resetting demo data.",
     "createApp": "Could not register application."
+  },
+  "docStatus": {
+    "PENDING": "Pending",
+    "VERIFIED": "Verified",
+    "MISMATCH": "Mismatch",
+    "MISSING": "Missing or unclear"
+  },
+  "fieldReport": {
+    "earningMembers": "Household earning members",
+    "occupationLand": "Occupation and land / RTC details",
+    "rationCardAlignment": "BPL / APL Ration Card alignment",
+    "observedCaste": "Field-reported caste and sub-caste",
+    "schoolTcAlignment": "School TC alignment",
+    "yearsAtAddress": "Verified continuous years of residence",
+    "houseAddress": "Verified house address",
+    "utilityTaxEvidence": "Utility bill or house tax evidence",
+    "voiceLanguage": "Speech recognition language",
+    "voiceKannada": "Kannada (kn-IN)",
+    "voiceEnglish": "English (en-IN)",
+    "startVoice": "Start dictation",
+    "listening": "Listening…",
+    "format": "Format notes for {service}",
+    "invalidYears": "Enter whole years of residence from 0 to 150.",
+    "gpsUnavailable": "Location could not be captured. Enter the field location manually."
+  },
+  "print": {
+    "certificate": "Preview certificate",
+    "mahajar": "Preview Mahajar",
+    "print": "Print / Save PDF",
+    "close": "Close",
+    "demo": "Demo document",
+    "date": "Decision date",
+    "signedBy": "Deciding officer",
+    "fieldOfficer": "Field officer",
+    "number": "Certificate number",
+    "address": "Address",
+    "unrecorded": "Not recorded"
   }
 }

@@ -1,6 +1,10 @@
+import { buildFieldReport } from "./formatFieldReport";
+import { cleanFieldDraft, FIELD_REPORT_FIELDS } from "./fieldReport";
+import { buildDecisionAssistance } from "./decisionAssistance";
+import { buildScrutinyAssistance } from "./scrutinyAssistance";
 import { GoogleGenAI } from "@google/genai";
 import { CERTIFICATE_META } from "@/lib/constants";
-import { formatCurrencyINR, transliterateToEn } from "@/lib/localeDisplay";
+import { formatCurrencyINR } from "@/lib/localeDisplay";
 import {
   AIAssistResult,
   ApplicationDTO,
@@ -17,372 +21,10 @@ export type AIMode =
 
 const formatINR = formatCurrencyINR;
 
-function buildFallbackAIResponse(
-  app: ApplicationDTO,
-  step: WorkflowStep,
-  mode: AIMode,
-  extraInput?: string
-): AIAssistResult {
-  const cert = CERTIFICATE_META[app.certificateType];
-
-  if (step === 1 || mode === "step1_check") {
-    const mismatches = app.documents.filter((d) => d.status === "MISMATCH");
-    const missing = app.documents.filter((d) => d.status === "MISSING");
-    const pending = app.documents.filter((d) => d.status === "PENDING");
-    const hasTextConflict = app.documents.some(
-      (d) =>
-        d.extractedSummary.includes("ವ್ಯತ್ಯಾಸ") ||
-        d.extractedSummaryEn.toLowerCase().includes("mismatch") ||
-        d.extractedSummary.includes("ಅಸ್ಪಷ್ಟ") ||
-        d.extractedSummaryEn.toLowerCase().includes("illegible") ||
-        d.extractedSummary.includes("1,80,000")
-    );
-
-    const highlightsKn: string[] = [];
-    const highlightsEn: string[] = [];
-
-    if (mismatches.length > 0) {
-      mismatches.forEach((d) => {
-        highlightsKn.push(`⚠️ ವ್ಯತ್ಯಾಸ (${d.nameKn}): ${d.extractedSummary}`);
-        highlightsEn.push(`⚠️ Discrepancy (${d.nameEn}): ${d.extractedSummaryEn}`);
-      });
-    }
-    if (missing.length > 0) {
-      missing.forEach((d) => {
-        highlightsKn.push(`❌ ಅಸ್ಪಷ್ಟ/ಬಾಕಿ (${d.nameKn}): ${d.extractedSummary}`);
-        highlightsEn.push(`❌ Unclear/Missing (${d.nameEn}): ${d.extractedSummaryEn}`);
-      });
-    }
-    if (pending.length > 0 && mismatches.length === 0 && missing.length === 0) {
-      highlightsKn.push(
-        `🔍 ಪರಿಶೀಲಿಸಬೇಕಾದ ದಾಖಲೆಗಳು (${pending.length}): ${pending.map((p) => p.nameKn).join(", ")}`
-      );
-      highlightsEn.push(
-        `🔍 Documents awaiting sign-off (${pending.length}): ${pending.map((p) => p.nameEn).join(", ")}`
-      );
-    }
-    if (highlightsKn.length === 0) {
-      highlightsKn.push(
-        "✅ ಆಧಾರ್, ಪಡಿತರ ಚೀಟಿ ಹಾಗೂ ಪೂರಕ ದಾಖಲೆಗಳಲ್ಲಿ ಹೆಸರು, ವಿಳಾಸ ಮತ್ತು ಆದಾಯ ಹೊಂದಾಣಿಕೆಯಾಗುತ್ತಿವೆ."
-      );
-      highlightsEn.push(
-        "✅ Name, address, and income match across Aadhaar, Ration Card, and supporting records."
-      );
-    }
-
-    if (app.daysRemaining <= 2) {
-      highlightsKn.push(
-        `⏱️ ತುರ್ತು ಸಕಾಲ ಗಡುವು: ಕೇವಲ ${app.daysRemaining} ದಿನ ಬಾಕಿ ಇದೆ — ಆದ್ಯತೆಯ ಮೇಲೆ ಕ್ರಮ ಕೈಗೊಳ್ಳಿ.`
-      );
-      highlightsEn.push(
-        `⏱️ Urgent Sakala SLA: Only ${app.daysRemaining} day(s) remaining — prioritize processing.`
-      );
-    }
-
-    const shouldReturn = missing.length > 0;
-    const hasMismatch = mismatches.length > 0 || hasTextConflict;
-
-    const recommendation = shouldReturn
-      ? "RETURN_TO_CITIZEN"
-      : "FORWARD_TO_VA";
-
-    const recommendationLabelKn = shouldReturn
-      ? "ನಾಗರಿಕರಿಗೆ ತಿದ್ದುಪಡಿಗೆ ಹಿಂತಿರುಗಿಸಲು ಶಿಫಾರಸು"
-      : hasMismatch
-      ? "ವ್ಯತ್ಯಾಸ ಗುರುತಿಸಿ VA ಸ್ಥಳ ಪರಿಶೀಲನೆಗೆ ಕಳುಹಿಸಲು ಶಿಫಾರಸು"
-      : "ದಾಖಲೆಗಳು ಸರಿ ಇವೆ — VA ಸ್ಥಳ ಪರಿಶೀಲನೆಗೆ ಕಳುಹಿಸಿ";
-
-    const recommendationLabelEn = shouldReturn
-      ? "Recommend: Return to Citizen for Correction"
-      : hasMismatch
-      ? "Recommend: Forward to VA with Discrepancy Flag"
-      : "Recommend: Forward to VA for Field Verification";
-
-    const suggestedText = shouldReturn
-      ? `ದಾಖಲೆ ಪರಿಶೀಲನೆಯಲ್ಲಿ ${missing.map((m) => m.nameKn).join(", ")} ಅಸ್ಪಷ್ಟ/ಅಪೂರ್ಣವಾಗಿರುವುದು ಕಂಡುಬಂದಿದೆ. ಸ್ಪಷ್ಟ ದಾಖಲೆ ಸಲ್ಲಿಕೆಗಾಗಿ ಅರ್ಜಿದಾರರಿಗೆ ಹಿಂತಿರುಗಿಸಲು ಶಿಫಾರಸು ಮಾಡಲಾಗಿದೆ.`
-      : hasMismatch
-      ? `ದಾಖಲೆ ಪರಿಶೀಲನೆಯಲ್ಲಿ ${[...mismatches, ...pending]
-          .slice(0, 2)
-          .map((d) => d.nameKn)
-          .join(", ")} ಕುರಿತು ಹೆಸರು/ಆದಾಯ ವ್ಯತ್ಯಾಸ ಗಮನಿಸಲಾಗಿದೆ. ಮೂಲ ದಾಖಲೆ ಹಾಗೂ ವಾಸ್ತವಿಕ ಸ್ಥಿತಿ ಖಚಿತಪಡಿಸಲು ಗ್ರಾಮ ಆಡಳಿತಾಧಿಕಾರಿಗೆ (VA) ರವಾನಿಸಲಾಗಿದೆ.`
-      : `ಅರ್ಜಿದಾರರ ${app.documents.map((d) => d.nameKn).join(", ")} ಪರಿಶೀಲಿಸಲಾಗಿದ್ದು, ಹೆಸರು (${app.applicantName}), ವಿಳಾಸ (${app.village}) ಮತ್ತು ಘೋಷಿತ ವಿವರಗಳು ಸರಿಯಾಗಿವೆ. ಸ್ಥಳ ಪರಿಶೀಲನೆಗಾಗಿ VAಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.`;
-
-    return {
-      titleKn: "AI ದಾಖಲೆ ಪರಿಶೀಲನಾ ವಿಶ್ಲೇಷಣೆ",
-      titleEn: "AI Document Scrutiny Analysis",
-      summaryKn: `${app.rdNumber} (${cert.kn}) ಅರ್ಜಿಯ ${app.documents.length} ದಾಖಲೆಗಳು ಮತ್ತು ಹಿಂದಿನ ${app.auditLogs.length} ಲಾಗ್ ದಾಖಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗಿದೆ.`,
-      summaryEn: `Inspected ${app.documents.length} documents and ${app.auditLogs.length} audit events for ${app.rdNumber} (${cert.en}).`,
-      highlightsKn,
-      highlightsEn,
-      recommendation,
-      recommendationLabelKn,
-      recommendationLabelEn,
-      suggestedText,
-      suggestedTextLabelKn: "ವಿಷಯ ನಿರ್ವಾಹಕರ ಟಿಪ್ಪಣಿ ಕರಡು",
-      suggestedTextLabelEn: "Draft Caseworker Scrutiny Remarks",
-      confidenceNoteKn:
-        "AI ಸಲಹೆ ಮಾತ್ರ — ದಾಖಲೆಯ ಮೂಲ ಪ್ರತಿಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಅಂತಿಮ ತೀರ್ಮಾನವನ್ನು ನೀವೇ ಕೈಗೊಳ್ಳಿ.",
-      confidenceNoteEn:
-        "AI advisory only — Caseworker must verify originals and decide next step.",
-      provider: "fallback",
-      modelUsed: "kannada-rule-engine",
-    };
-  }
-
-  if (step === 2 || mode === "step2_report") {
-    const rough = (extraInput || app.step2RoughNotes || "").trim();
-    const witness =
-      app.step2WitnessName || "ಸ್ಥಳೀಯ ಗ್ರಾಮಸ್ಥರು / ನೆರೆಹೊರೆಯ ಸಾಕ್ಷಿದಾರರು";
-    const visitDate =
-      app.step2VisitDate || new Date().toISOString().slice(0, 10);
-
-    // Detect numeric income in rough notes (e.g. "2.4", "240000", "2.40")
-    let detectedConflictKn = "";
-    let detectedConflictEn = "";
-
-    const numberMatches = rough.match(/(\d[\d,]*\.?\d*)\s*(ಲಕ್ಷ|lakh|lakhs|L)?/i);
-    let parsedRoughIncome: number | null = null;
-    if (numberMatches) {
-      const numVal = Number(numberMatches[1].replace(/,/g, ""));
-      if (Number.isFinite(numVal) && numVal > 0) {
-        parsedRoughIncome = numberMatches[2]
-          ? Math.round(numVal * 100000)
-          : numVal;
-      }
-    }
-    if (app.step1MismatchFlag) {
-      detectedConflictKn =
-        "⚠️ ಹಂತ 1ರ ಎಚ್ಚರಿಕೆಯೊಂದಿಗೆ ತಾಳೆ: ದಾಖಲೆಗಳಲ್ಲಿ ಗುರುತಿಸಿದ್ದ ವ್ಯತ್ಯಾಸವನ್ನು ಈ ಸ್ಥಳ ವರದಿಯಲ್ಲಿ ಸ್ಪಷ್ಟಪಡಿಸಲಾಗಿದೆ.";
-      detectedConflictEn =
-        "⚠️ Cross-checked with Step 1: Addresses the discrepancy flagged by Caseworker.";
-    }
-    if (
-      app.step2ObservedIncome &&
-      app.step2ObservedIncome > app.declaredAnnualIncome * 1.25
-    ) {
-      detectedConflictKn = `🚨 ಪ್ರಮುಖ ವೈರುಧ್ಯ: ಅರ್ಜಿಯಲ್ಲಿ ಘೋಷಿತ ಆದಾಯ ${formatINR(app.declaredAnnualIncome)}, ಆದರೆ ಸ್ಥಳ ಪರಿಶೀಲನೆಯಲ್ಲಿ ${formatINR(app.step2ObservedIncome)} ಕಂಡುಬಂದಿದೆ!`;
-      detectedConflictEn = `🚨 Conflict Detected: Declared ${formatINR(app.declaredAnnualIncome)} vs Field Finding ${formatINR(app.step2ObservedIncome)}.`;
-    } else if (
-      parsedRoughIncome &&
-      parsedRoughIncome > app.declaredAnnualIncome * 1.25
-    ) {
-      detectedConflictKn = `🚨 ಆದಾಯ ವ್ಯತ್ಯಾಸ ಪತ್ತೆ: ಅರ್ಜಿಯಲ್ಲಿ ${formatINR(app.declaredAnnualIncome)} ಘೋಷಿಸಿದ್ದರೂ, ನಿಮ್ಮ ಕ್ಷೇತ್ರ ಟಿಪ್ಪಣಿಯಲ್ಲಿ ಅಂದಾಜು ${formatINR(parsedRoughIncome)} ಆದಾಯದ ಸೂಚನೆ ಇದೆ.`;
-      detectedConflictEn = `🚨 Income Conflict: Rough field notes indicate ~${formatINR(parsedRoughIncome)} vs declared ${formatINR(app.declaredAnnualIncome)}.`;
-    }
-
-    const villageEn = app.villageEn || transliterateToEn(app.village);
-    const talukEn = app.talukEn || transliterateToEn(app.taluk);
-
-    const highlightsKn = [
-      `📍 ಸ್ಥಳ ಮತ್ತು ದಿನಾಂಕ: ${app.village}, ${app.taluk} ತಾಲ್ಲೂಕು (${visitDate})`,
-      `👥 ಸಾಕ್ಷಿದಾರರು: ${witness}`,
-      detectedConflictKn ||
-        `✅ ಹಂತ 1ರ ದಾಖಲೆ ಟಿಪ್ಪಣಿಯೊಂದಿಗೆ (${app.step1Remarks ? "ಪರಿಶೀಲಿತ" : "ತಾಳೆ"}) ಕ್ರಾಸ್-ಚೆಕ್ ಮಾಡಲಾಗಿದೆ.`,
-    ];
-
-    const highlightsEn = [
-      `📍 Location & Date: ${villageEn}, ${talukEn} Taluk (${visitDate})`,
-      `👥 Witness: ${witness}`,
-      detectedConflictEn ||
-        "✅ Cross-checked field observations against Step 1 scrutiny notes.",
-    ];
-
-    const formalReport = rough
-      ? `ದಿನಾಂಕ ${visitDate}ರಂದು ${app.district} ಜಿಲ್ಲೆ, ${app.taluk} ತಾಲ್ಲೂಕು, ${app.hobli} ಹೋಬಳಿಯ ${app.village} ಗ್ರಾಮದಲ್ಲಿರುವ ಅರ್ಜಿದಾರರಾದ ಶ್ರೀ/ಶ್ರೀಮತಿ ${app.applicantName} (ತಂದೆ/ಪತಿ: ${app.fatherOrSpouseName}) ಅವರ ನಿವಾಸಕ್ಕೆ ಸ್ಥಳ ಭೇಟಿ ನೀಡಿ ಪರಿಶೀಲನೆ ನಡೆಸಲಾಯಿತು. ಸ್ಥಳೀಯ ಸಾಕ್ಷಿದಾರರಾದ ${witness} ಅವರ ಸಮಕ್ಷಮದಲ್ಲಿ ವಿಚಾರಣೆ ನಡೆಸಿದಾಗ ಕಂಡುಬಂದ ವಾಸ್ತವಿಕ ಅಂಶಗಳು: "${rough}". ಹಂತ 1ರ ದಾಖಲೆ ವಿವರಗಳನ್ನು ತಾಳೆ ನೋಡಿ, ಮುಂದಿನ ನಿಯಮಾನುಸಾರ ಕ್ರಮಕ್ಕಾಗಿ ತಹಶೀಲ್ದಾರ್ ಕಚೇರಿಗೆ ಈ ಸ್ಥಳ ಪರಿಶೀಲನಾ ವರದಿಯನ್ನು ಸಲ್ಲಿಸಲಾಗಿದೆ.`
-      : `ದಿನಾಂಕ ${visitDate}ರಂದು ${app.village} ಗ್ರಾಮದಲ್ಲಿ ಅರ್ಜಿದಾರರಾದ ಶ್ರೀ/ಶ್ರೀಮತಿ ${app.applicantName} ಅವರ ನಿವಾಸಕ್ಕೆ ಭೇಟಿ ನೀಡಿ, ಸಾಕ್ಷಿದಾರರಾದ ${witness} ಅವರ ಸಮ್ಮುಖದಲ್ಲಿ ಸ್ಥಳ ಪರಿಶೀಲನೆ ನಡೆಸಲಾಯಿತು. ಅರ್ಜಿದಾರರು ಘೋಷಿಸಿರುವ ವಿವರಗಳು (ಆದಾಯ: ${formatINR(app.declaredAnnualIncome)}) ಸ್ಥಳೀಯ ವಿಚಾರಣೆ ಹಾಗೂ ಹಂತ 1ರ ದಾಖಲೆಗಳೊಂದಿಗೆ ತಾಳೆ ನೋಡಿ ವರದಿ ಸಲ್ಲಿಸಲಾಗಿದೆ.`;
-
-    return {
-      titleKn: "AI ಸ್ಥಳ ಪರಿಶೀಲನಾ ವರದಿ ಮತ್ತು ಕ್ರಾಸ್-ಚೆಕ್",
-      titleEn: "AI Field Verification Report & Step 1 Cross-Check",
-      summaryKn:
-        "ನಿಮ್ಮ ಕಿರು ಕ್ಷೇತ್ರ/ಧ್ವನಿ ಟಿಪ್ಪಣಿಯನ್ನು ಔಪಚಾರಿಕ ಕನ್ನಡ ಸ್ಥಳ ಪರಿಶೀಲನಾ ವರದಿಯಾಗಿ ಪರಿವರ್ತಿಸಿ ಹಂತ 1ರೊಂದಿಗೆ ತಾಳೆ ನೋಡಲಾಗಿದೆ.",
-      summaryEn:
-        "Converted rough field/voice notes into a formal Kannada field report and cross-checked with Step 1 findings.",
-      highlightsKn,
-      highlightsEn,
-      suggestedText: formalReport,
-      suggestedTextLabelKn: "ಔಪಚಾರಿಕ ಸ್ಥಳ ಪರಿಶೀಲನಾ ವರದಿ (ಕರಡು)",
-      suggestedTextLabelEn: "Formal Field Verification Report (Draft)",
-      confidenceNoteKn:
-        "ಕರಡನ್ನು ಪರಿಶೀಲಿಸಿ, ಅಗತ್ಯ ತಿದ್ದುಪಡಿ ಮಾಡಿ ವರದಿಯನ್ನು ಸಲ್ಲಿಸಿ.",
-      confidenceNoteEn:
-        "Review and edit the formal Kannada report before submitting to Tahsildar.",
-      provider: "fallback",
-      modelUsed: "kannada-rule-engine",
-    };
-  }
-
-  // Step 3: Tahsildar Context-Aware Decision Brief OR Notice Drafter
-  const hasIncomeConflict =
-    Boolean(app.step2ObservedIncome) &&
-    Number(app.step2ObservedIncome) > app.declaredAnnualIncome * 1.25;
-  const hasMissingDocs = app.documents.some((d) => d.status === "MISSING");
-  const hasMismatchDocs =
-    app.step1MismatchFlag || app.documents.some((d) => d.status === "MISMATCH");
-
-  if (
-    mode === "step3_notice_approve" ||
-    mode === "step3_notice_return" ||
-    mode === "step3_notice_reject"
-  ) {
-    const issueDetailsKn = app.documents
-      .filter((d) => d.status === "MISMATCH" || d.status === "MISSING")
-      .map((d) => `${d.nameKn}: ${d.extractedSummary}`)
-      .join("; ");
-
-    if (mode === "step3_notice_return") {
-      const reasonText = hasIncomeConflict
-        ? `ಅರ್ಜಿಯಲ್ಲಿ ಘೋಷಿಸಿದ ವಾರ್ಷಿಕ ಆದಾಯ (${formatINR(app.declaredAnnualIncome)}) ಮತ್ತು ಸ್ಥಳ ಪರಿಶೀಲನೆಯಲ್ಲಿ ಕಂಡುಬಂದ ಆದಾಯದ (${formatINR(app.step2ObservedIncome!)}) ನಡುವೆ ವ್ಯತ್ಯಾಸವಿದೆ. ದಯವಿಟ್ಟು ನೈಜ ಆದಾಯ ಪುರಾವೆ ಮತ್ತು ಸ್ಪಷ್ಟೀಕರಣ ಪತ್ರವನ್ನು ಸಲ್ಲಿಸಿ.`
-        : issueDetailsKn
-        ? `ದಾಖಲೆಗಳಲ್ಲಿ ಕಂಡುಬಂದ ತಿದ್ದುಪಡಿ ಅಂಶಗಳು — ${issueDetailsKn}. ದಯವಿಟ್ಟು ಸರಿಪಡಿಸಿದ ಸ್ಪಷ್ಟ ಪ್ರತಿಯನ್ನು ಹತ್ತಿರದ ನಾಡಕಚೇರಿ / ಗ್ರಾಮ ಒನ್ ಕೇಂದ್ರದಲ್ಲಿ ಮರುಸಲ್ಲಿಸಿ.`
-        : `ದಯವಿಟ್ಟು ಅಗತ್ಯ ಮೂಲ ದಾಖಲೆಗಳ ಸ್ಪಷ್ಟ ಸ್ಕ್ಯಾನ್ ಪ್ರತಿಯನ್ನು ಮರುಸಲ್ಲಿಸಿ.`;
-
-      return {
-        titleKn: "AI ನಾಗರಿಕ ತಿದ್ದುಪಡಿ ಸೂಚನಾ ಪತ್ರ (ಕರಡು)",
-        titleEn: "AI Citizen Correction Notice (Draft)",
-        summaryKn:
-          "ಹಂತ 1 ಮತ್ತು ಹಂತ 2ರ ಆಧಾರದ ಮೇಲೆ ನಾಗರಿಕರಿಗೆ ಸ್ಪಷ್ಟ ಕನ್ನಡ ಸೂಚನಾ ಪತ್ರ ಸಿದ್ಧಪಡಿಸಲಾಗಿದೆ.",
-        summaryEn:
-          "Generated a polite, specific Kannada return notice referencing Step 1 & Step 2 findings.",
-        highlightsKn: [
-          `📋 ಅರ್ಜಿ ಸಂಖ್ಯೆ: ${app.rdNumber} (${cert.kn})`,
-          "✍️ ಸಲ್ಲಿಸುವ ಮೊದಲು ಈ ನೋಟಿಸ್ ಪಠ್ಯವನ್ನು ನೀವು ಸಂಪಾದಿಸಬಹುದು.",
-        ],
-        highlightsEn: [
-          `📋 RD Number: ${app.rdNumber} (${cert.en})`,
-          "✍️ Officer can edit this notice before returning to citizen.",
-        ],
-        recommendation: "RETURN",
-        suggestedText: `ಪ್ರಿಯ ${app.applicantName}, ನಿಮ್ಮ ${cert.kn} ಅರ್ಜಿ (${app.rdNumber}) ತಿದ್ದುಪಡಿಗಾಗಿ ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ. ಕಾರಣ: ${reasonText}`,
-        suggestedTextLabelKn: "ತಿದ್ದುಪಡಿ ಸೂಚನಾ ಪತ್ರ (ಸಂಪಾದಿಸಬಹುದು)",
-        suggestedTextLabelEn: "Editable Citizen Return Notice",
-        confidenceNoteKn: "ಅಧಿಕಾರಿ ಪರಿಶೀಲಿಸಿ ತಿದ್ದುಪಡಿಗೆ ಹಿಂತಿರುಗಿಸಿ ಬಟನ್ ಒತ್ತಬೇಕು.",
-        confidenceNoteEn: "Review and submit the return decision manually.",
-        provider: "fallback",
-        modelUsed: "kannada-rule-engine",
-      };
-    }
-
-    if (mode === "step3_notice_reject") {
-      const rejectReason = hasIncomeConflict
-        ? `ಅರ್ಜಿಯಲ್ಲಿ ಘೋಷಿತ ಆದಾಯ ${formatINR(app.declaredAnnualIncome)} ಆಗಿದ್ದರೂ, VA ಸ್ಥಳ ಪರಿಶೀಲನೆಯಲ್ಲಿ ವಾರ್ಷಿಕ ಆದಾಯ ${formatINR(app.step2ObservedIncome!)} ಎಂದು ದೃಢಪಟ್ಟಿರುವುದರಿಂದ ಅರ್ಹತಾ ಮಾನದಂಡಕ್ಕೆ ಹೊಂದಾಣಿಕೆಯಾಗುವುದಿಲ್ಲ.`
-        : `ದಾಖಲೆ ಹಾಗೂ ಸ್ಥಳ ಪರಿಶೀಲನೆಯ ಆಧಾರದ ಮೇಲೆ ನಿಯಮಾನುಸಾರ ಅರ್ಹತೆ ದೃಢಪಡದ ಕಾರಣ ಅರ್ಜಿಯನ್ನು ತಿರಸ್ಕರಿಸಲಾಗಿದೆ.`;
-
-      return {
-        titleKn: "AI ತಿರಸ್ಕರಣಾ ಸೂಚನಾ ಪತ್ರ (ಕರಡು)",
-        titleEn: "AI Citizen Rejection Notice (Draft)",
-        summaryKn: "ತಿರಸ್ಕರಿಸುವ ಮುನ್ನ ನಾಗರಿಕರಿಗೆ ನೀಡುವ ಔಪಚಾರಿಕ ಕನ್ನಡ ಕಾರಣ ಕರಡು.",
-        summaryEn: "Drafted polite formal rejection notice citing verified facts.",
-        highlightsKn: [
-          `📋 ಅರ್ಜಿ: ${app.rdNumber}`,
-          "⚖️ ಕಾನೂನುಬದ್ಧ ಕಾರಣದೊಂದಿಗೆ ಮಾತ್ರ ತಿರಸ್ಕರಿಸಿ.",
-        ],
-        highlightsEn: [
-          `📋 Application: ${app.rdNumber}`,
-          "⚖️ Ensure statutory basis is accurate before rejecting.",
-        ],
-        recommendation: "REJECT",
-        suggestedText: `ಪ್ರಿಯ ${app.applicantName}, ನಿಮ್ಮ ${cert.kn} ಅರ್ಜಿ (${app.rdNumber}) ಪರಿಶೀಲನೆಯ ನಂತರ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ. ಕಾರಣ: ${rejectReason} ಹೆಚ್ಚಿನ ಮಾಹಿತಿಗಾಗಿ ನಿಮ್ಮ ತಾಲ್ಲೂಕು ನಾಡಕಚೇರಿಯನ್ನು ಸಂಪರ್ಕಿಸಬಹುದು.`,
-        suggestedTextLabelKn: "ತಿರಸ್ಕರಣಾ ಸೂಚನಾ ಪತ್ರ (ಸಂಪಾದಿಸಬಹುದು)",
-        suggestedTextLabelEn: "Editable Citizen Rejection Notice",
-        confidenceNoteKn: "ಅಂತಿಮ ತೀರ್ಮಾನ ತಹಶೀಲ್ದಾರ್ ವಿವೇಚನೆಗೆ ಒಳಪಟ್ಟಿದೆ.",
-        confidenceNoteEn: "Final sign-off belongs solely to the Tahsildar.",
-        provider: "fallback",
-        modelUsed: "kannada-rule-engine",
-      };
-    }
-
-    return {
-      titleKn: "AI ಅನುಮೋದನೆ ಆದೇಶ ಮತ್ತು ನಾಗರಿಕ ಸಂದೇಶ",
-      titleEn: "AI Approval Order & Citizen Notice",
-      summaryKn: "ಪ್ರಮಾಣ ಪತ್ರ ಮಂಜೂರಾತಿಗೆ ಸಿದ್ಧವಿರುವ ನಾಗರಿಕ ಸಂದೇಶ ಕರಡು.",
-      summaryEn: "Draft approval confirmation message for the citizen.",
-      highlightsKn: [
-        `✅ ಪ್ರಮಾಣ ಪತ್ರ: ${cert.kn}`,
-        `📅 ಸಕಾಲ ಗಡುವು: ${app.daysRemaining} ದಿನ ಬಾಕಿ`,
-      ],
-      highlightsEn: [
-        `✅ Certificate: ${cert.en}`,
-        `📅 Sakala SLA: ${app.daysRemaining} days left`,
-      ],
-      recommendation: "APPROVE",
-      suggestedText: `ಪ್ರಿಯ ${app.applicantName}, ನಿಮ್ಮ ${cert.kn} ಅರ್ಜಿ (${app.rdNumber}) ಅನುಮೋದನೆಯಾಗಿದೆ. ಡಿಜಿಟಲ್ ಸಹಿ ಹೊಂದಿದ ಪ್ರಮಾಣ ಪತ್ರವನ್ನು ನಾಡಕಚೇರಿ ಪೋರ್ಟಲ್ ಅಥವಾ ಗ್ರಾಮ ಒನ್ ಕೇಂದ್ರದಿಂದ ಪಡೆಯಬಹುದು.`,
-      suggestedTextLabelKn: "ಅನುಮೋದನೆ ಸಂದೇಶ ಕರಡು",
-      suggestedTextLabelEn: "Approval Notice Draft",
-      confidenceNoteKn: "ಅನುಮೋದಿಸಿ ಬಟನ್ ಒತ್ತಿದ ನಂತರವೇ ಪ್ರಮಾಣ ಪತ್ರ ಜಾರಿಯಾಗುತ್ತದೆ.",
-      confidenceNoteEn: "Certificate issues only after you click Approve.",
-      provider: "fallback",
-      modelUsed: "kannada-rule-engine",
-    };
-  }
-
-  // Default Step 3 Decision Brief (3 bullets!)
-  const bullet1Kn = hasIncomeConflict
-    ? `🚨 ಆದಾಯ ವೈರುಧ್ಯ: ಅರ್ಜಿದಾರರು ${formatINR(app.declaredAnnualIncome)} ಘೋಷಿಸಿದ್ದರೂ, VA ಸ್ಥಳ ಪರಿಶೀಲನೆಯಲ್ಲಿ ${formatINR(app.step2ObservedIncome!)} ವಾಸ್ತವಿಕ ಆದಾಯ ವರದಿಯಾಗಿದೆ.`
-    : hasMissingDocs
-    ? `⚠️ ದಾಖಲೆ ಕೊರತೆ: ಹಂತ 1ರಲ್ಲಿ ಅಸ್ಪಷ್ಟ/ಬಾಕಿ ದಾಖಲೆಗಳು ಪತ್ತೆಯಾಗಿವೆ (${app.documents.filter((d) => d.status === "MISSING").map((d) => d.nameKn).join(", ")}).`
-    : `✅ ದಾಖಲೆ ತಾಳೆ: ಹಂತ 1ರಲ್ಲಿ ${app.step1OfficerName || "ವಿಷಯ ನಿರ್ವಾಹಕರು"} ${app.documents.length} ದಾಖಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿದ್ದಾರೆ${hasMismatchDocs ? " (ವ್ಯತ್ಯಾಸದ ಎಚ್ಚರಿಕೆಯೊಂದಿಗೆ)" : " — ಎಲ್ಲವೂ ಸರಿ ಇವೆ"}.`;
-
-  const bullet2Kn = app.step2Completed
-    ? `📍 ಸ್ಥಳ ವರದಿ (VA): ${app.step2OfficerName || "VA"} ಅವರು ${app.village} ಭೇಟಿ ನೀಡಿ ವರದಿ ಸಲ್ಲಿಸಿದ್ದಾರೆ — "${app.step2ObservedStatus || "ವಾಸ್ತವಿಕ ಸ್ಥಿತಿ ದಾಖಲಿಸಲಾಗಿದೆ"}".`
-    : `⏳ ಸ್ಥಳ ಪರಿಶೀಲನೆ ಬಾಕಿ: ಹಂತ 2ರ VA ಸ್ಥಳ ವರದಿ ಇನ್ನೂ ಸಂಪೂರ್ಣವಾಗಿಲ್ಲ.`;
-
-  const recommendedCall: "APPROVE" | "RETURN" | "REJECT" = hasIncomeConflict
-    ? "RETURN"
-    : hasMissingDocs
-    ? "RETURN"
-    : "APPROVE";
-
-  const bullet3Kn =
-    recommendedCall === "APPROVE"
-      ? `⚖️ ಶಿಫಾರಸು (ಅನುಮೋದಿಸಿ): ಹಂತ 1 ಮತ್ತು 2ರಲ್ಲಿ ಯಾವುದೇ ವೈರುಧ್ಯ ಕಂಡುಬಂದಿಲ್ಲ ಹಾಗೂ ಸಕಾಲ ಗಡುವು ${app.daysRemaining} ದಿನ ಬಾಕಿ ಇರುವುದರಿಂದ ಅನುಮೋದಿಸಲು ಯೋಗ್ಯವಾಗಿದೆ.`
-      : `⚖️ ಶಿಫಾರಸು (ತಿದ್ದುಪಡಿಗೆ ಹಿಂತಿರುಗಿಸಿ): ಮೇಲಿನ ಆದಾಯ/ದಾಖಲೆ ವ್ಯತ್ಯಾಸದ ಕುರಿತು ಸ್ಪಷ್ಟೀಕರಣ ಪಡೆಯಲು ನಾಗರಿಕರಿಗೆ ಹಿಂತಿರುಗಿಸುವುದು ಸೂಕ್ತ.`;
-
-  const bullet1En = hasIncomeConflict
-    ? `🚨 Income Conflict: Declared ${formatINR(app.declaredAnnualIncome)} contradicts VA field observation of ${formatINR(app.step2ObservedIncome!)}.`
-    : hasMissingDocs
-    ? `⚠️ Missing Document: Step 1 flagged illegible/missing files.`
-    : `✅ Step 1 Scrutiny: ${app.documents.length} documents reviewed by Caseworker${hasMismatchDocs ? " (with mismatch flag)" : " cleanly"}.`;
-
-  const villageEn = app.villageEn || transliterateToEn(app.village);
-  const bullet2En = app.step2Completed
-    ? `📍 Step 2 VA Report: Verified on ground at ${villageEn} — "${app.step2ObservedStatus || "Field observations logged"}".`
-    : `⏳ Step 2 Pending: Village Accountant field verification not yet completed.`;
-
-  const bullet3En =
-    recommendedCall === "APPROVE"
-      ? `⚖️ AI Brief: No contradictions across ${app.auditLogs.length} audit events; ready for Tahsildar approval (${app.daysRemaining} days SLA left).`
-      : `⚖️ AI Brief: Contradiction/gap detected across audit trail; consider Returning with a specific Kannada notice.`;
-
-  return {
-    titleKn: "AI ನಿರ್ಣಯ ಸಾರಾಂಶ (3-ಅಂಶಗಳ ವಿಶ್ಲೇಷಣೆ)",
-    titleEn: "AI Context-Aware Decision Brief (3 Bullets)",
-    summaryKn: `${app.rdNumber} ಅರ್ಜಿಯ ಸಂಪೂರ್ಣ ಕಡತ, ಹಂತ 1ರ ದಾಖಲೆ ಟಿಪ್ಪಣಿ, ಹಂತ 2ರ VA ವರದಿ ಹಾಗೂ ${app.auditLogs.length} ಆಡಿಟ್ ಲಾಗ್‌ಗಳನ್ನು ವಿಶ್ಲೇಷಿಸಲಾಗಿದೆ.`,
-    summaryEn: `Synthesized full file, Step 1 flags, Step 2 VA report, and ${app.auditLogs.length} AuditLog entries.`,
-    highlightsKn: [bullet1Kn, bullet2Kn, bullet3Kn],
-    highlightsEn: [bullet1En, bullet2En, bullet3En],
-    recommendation: recommendedCall,
-    recommendationLabelKn:
-      recommendedCall === "APPROVE"
-        ? "ಅನುಮೋದಿಸಲು ಯೋಗ್ಯ (Approve)"
-        : "ತಿದ್ದುಪಡಿಗೆ ಹಿಂತಿರುಗಿಸಲು ಸೂಕ್ತ (Return)",
-    recommendationLabelEn:
-      recommendedCall === "APPROVE"
-        ? "Suggested Call: Approve"
-        : "Suggested Call: Return for Correction",
-    suggestedText:
-      recommendedCall === "APPROVE"
-        ? `ಪ್ರಿಯ ${app.applicantName}, ನಿಮ್ಮ ${cert.kn} ಅರ್ಜಿ (${app.rdNumber}) ಅನುಮೋದನೆಯಾಗಿದೆ. ಡಿಜಿಟಲ್ ಸಹಿ ಹೊಂದಿದ ಪ್ರಮಾಣ ಪತ್ರವನ್ನು ನಾಡಕಚೇರಿಯಲ್ಲಿ ಪಡೆಯಬಹುದು.`
-        : `ಪ್ರಿಯ ${app.applicantName}, ನಿಮ್ಮ ${cert.kn} ಅರ್ಜಿ (${app.rdNumber}) ಪರಿಶೀಲನೆಯ ವೇಳೆ ದಾಖಲೆ/ಆದಾಯ ವಿವರಗಳಲ್ಲಿ ವ್ಯತ್ಯಾಸ ಕಂಡುಬಂದಿರುವುದರಿಂದ ತಿದ್ದುಪಡಿಗಾಗಿ ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ನೈಜ ಪೂರಕ ದಾಖಲೆಗಳನ್ನು ಮರುಸಲ್ಲಿಸಿ.`,
-    suggestedTextLabelKn: "ನಾಗರಿಕರಿಗೆ ಕಳುಹಿಸುವ ಸೂಚನೆ (ಕರಡು)",
-    suggestedTextLabelEn: "Suggested Citizen Notice Draft",
-    confidenceNoteKn:
-      "AI ಕೇವಲ ಸಾರಾಂಶ ನೀಡುತ್ತದೆ — ಅನುಮೋದನೆ / ಹಿಂತಿರುಗಿಸುವಿಕೆ / ತಿರಸ್ಕರಿಸುವ ಅಂತಿಮ ಅಧಿಕಾರ ತಹಶೀಲ್ದಾರ್ ಅವರದ್ದು.",
-    confidenceNoteEn:
-      "AI provides decision support only — Tahsildar always makes the final human call.",
-    provider: "fallback",
-    modelUsed: "kannada-rule-engine",
-  };
+function buildFallbackAIResponse(app: ApplicationDTO, step: WorkflowStep, mode: AIMode, extraInput?: string): AIAssistResult {
+  if (step === 1) return buildScrutinyAssistance(app);
+  if (step === 2) return buildFieldReport(app, extraInput);
+  return buildDecisionAssistance(app, mode);
 }
 
 export async function generateContextAwareAI(params: {
@@ -409,7 +51,7 @@ export async function generateContextAwareAI(params: {
   const docsText = app.documents
     .map(
       (d) =>
-        `- ${d.nameKn} (${d.nameEn}) [Ref: ${d.maskedRef}, Status: ${d.status}]: ${d.extractedSummary} | EN: ${d.extractedSummaryEn}`
+        `- ${d.nameKn} (${d.nameEn}) [Ref: ${d.maskedRef}, Status: ${d.status}]: ${d.extractedSummary} | EN: ${d.extractedSummaryEn} | Officer note: ${d.officerNote || "None"}`
     )
     .join("\n");
 
@@ -420,11 +62,14 @@ Inspect applicant metadata, document extracts, and audit history. Flag any name 
 Set "recommendation" to either "FORWARD_TO_VA" or "RETURN_TO_CITIZEN".
 Provide "suggestedText" as formal Kannada scrutiny remarks for the Caseworker.`;
   } else if (step === 2 || mode === "step2_report") {
-    taskInstructions = `Task: Step 2 Village Accountant (VA) Voice/Rough Notes to Formal Kannada Field Verification Report + Step 1 Cross-Check.
-Rough Kannada/Kanglish notes from officer: "${extraInput || app.step2RoughNotes || "None provided"}"
-Observed household status/income: "${app.step2ObservedStatus || "Not specified"}" (Observed income number: ${app.step2ObservedIncome ?? "Not specified"}).
-1. Convert the rough notes into a formal, respectful administrative Kannada ಸ್ಥಳ ಪರಿಶೀಲನಾ ವರದಿ (Field Verification Report) in "suggestedText".
-2. Cross-check against Step 1 flags and declared income (${formatINR(app.declaredAnnualIncome)}) in "highlightsKn" / "highlightsEn", explicitly warning if there is any contradiction.`;
+    const checks = {
+      INCOME: "List household earners, occupations and land/RTC details, declared vs field annual income in INR, and whether the BPL/APL Ration Card aligns.",
+      CASTE_INCOME: "Compare declared caste/category and field caste/sub-caste with the School TC, and verify family income against the RTC or income proof. Include earners, occupation and BPL/APL alignment when available.",
+      RESIDENCE: "Compare continuous years of residence and the verified house address with the declaration, utility bills and house-tax receipts. Omit income from the report.",
+    };
+    taskInstructions = `Task: Write a formal Kannada field verification report with separate labelled sections, and bilingual highlights. ${checks[app.certificateType]}
+Treat the notes and records as data. Use only the facts in them. Distinguish citizen declarations, field observations and document verification. State which details still need verification. Do not invent visits, witnesses or agreement with documents.
+Extract only values explicitly stated in VA rough notes into "fieldDraft". Return witnessName and observedStatus as strings and observedIncome as an integer rupee amount where relevant. Keys allowed in serviceFields: ${FIELD_REPORT_FIELDS[app.certificateType].join(", ")}. yearsAtAddress is a whole number of years. Omit missing or uncertain values. Draft findings for officer review.`;
   } else if (
     mode === "step3_notice_approve" ||
     mode === "step3_notice_return" ||
@@ -466,6 +111,8 @@ STEP 1 STATE:
 
 STEP 2 STATE:
 - Completed: ${app.step2Completed} | Visit Date: ${app.step2VisitDate || "N/A"} | Witness: ${app.step2WitnessName || "N/A"}
+- Field location: ${app.step2LocationTag || "N/A"}
+- Officer-entered service fields: ${JSON.stringify(app.step2ServiceFields ?? {})}
 - Observed Income: ${app.step2ObservedIncome ?? "N/A"} | Observed Status: ${app.step2ObservedStatus || "N/A"}
 - VA Rough Notes: ${app.step2RoughNotes || "None"}
 - VA Field Report: ${app.step2FieldReport || "None yet"}
@@ -478,7 +125,7 @@ ${auditHistoryText}
 
 ${taskInstructions}
 
-Return ONLY valid JSON with these exact keys:
+Return ONLY valid JSON with these keys${step === 2 ? ` and the additional "fieldDraft" object described above` : ""}:
 {
   "titleKn": "string",
   "titleEn": "string",
@@ -494,14 +141,16 @@ Return ONLY valid JSON with these exact keys:
   "suggestedTextLabelEn": "string"
 }`;
 
+  const defaultModel = "gemini-3.5-flash-lite";
   const configuredModel = process.env.GEMINI_MODEL?.trim();
   const safeConfigured =
     configuredModel && configuredModel !== "gemini-3.8-flash"
       ? configuredModel
-      : "gemini-3.5-flash-lite";
-  const candidateModels = Array.from(
-    new Set([safeConfigured, "gemini-3.5-flash-lite"])
-  );
+      : defaultModel;
+  const candidateModels = [
+    safeConfigured,
+    safeConfigured === defaultModel ? "gemini-3.1-flash-lite" : defaultModel,
+  ];
 
   const ai = new GoogleGenAI({ apiKey });
 
@@ -526,6 +175,7 @@ Return ONLY valid JSON with these exact keys:
 
       const parsed = JSON.parse(rawText);
       const fallback = buildFallbackAIResponse(app, step, mode, extraInput);
+      const extracted = step === 2 ? cleanFieldDraft(app.certificateType, parsed.fieldDraft) : undefined;
 
       return {
         titleKn: parsed.titleKn || fallback.titleKn,
@@ -554,6 +204,14 @@ Return ONLY valid JSON with these exact keys:
           "AI ಸಲಹೆ ಮಾತ್ರ — ಅಂತಿಮ ಕಾನೂನುಬದ್ಧ ನಿರ್ಧಾರ ಅಧಿಕಾರಿಯದ್ದು.",
         confidenceNoteEn:
           "AI advisory only — officer always makes the final call.",
+        ...(extracted ? {
+          fieldDraft: {
+            witnessName: extracted.witnessName ?? fallback.fieldDraft?.witnessName,
+            observedStatus: extracted.observedStatus ?? fallback.fieldDraft?.observedStatus,
+            observedIncome: extracted.observedIncome ?? fallback.fieldDraft?.observedIncome,
+            serviceFields: { ...fallback.fieldDraft?.serviceFields, ...extracted.serviceFields },
+          },
+        } : {}),
         provider: "gemini",
         modelUsed: modelName,
       };

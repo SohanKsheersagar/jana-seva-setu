@@ -14,7 +14,7 @@ interface Step1ScrutinyProps {
   isTerminal: boolean;
   hasMismatchDocs: boolean;
   validationError: string;
-  onDocStatus: (docId: string, status: DocumentStatus) => void;
+  onDocumentChange: (docId: string, change: { status?: DocumentStatus; officerNote?: string }) => void;
   onRemarksChange: (val: string) => void;
   onValidationError: (msg: string) => void;
   onPatch: (payload: Record<string, unknown>) => void;
@@ -35,7 +35,7 @@ export default function Step1Scrutiny({
   isTerminal,
   hasMismatchDocs,
   validationError,
-  onDocStatus,
+  onDocumentChange,
   onRemarksChange,
   onValidationError,
   onPatch,
@@ -64,7 +64,7 @@ export default function Step1Scrutiny({
                   {isEn ? doc.nameEn : doc.nameKn}
                 </span>
                 <span className="ml-2 text-[11px] font-mono text-[#64748B] bg-white px-2 py-0.5 rounded border border-[#E5E0D5]">
-                  {doc.maskedRef}
+                  {doc.maskedRef || t("step1.noReference")}
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -73,7 +73,7 @@ export default function Step1Scrutiny({
                     key={opt.k}
                     type="button"
                     disabled={!canAct || saving}
-                    onClick={() => onDocStatus(doc.id, opt.k)}
+                    onClick={() => onDocumentChange(doc.id, { status: opt.k })}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
                       !canAct
                         ? "opacity-60 cursor-not-allowed "
@@ -92,6 +92,12 @@ export default function Step1Scrutiny({
             <p className="text-xs text-[#475569]">
               {isEn ? doc.extractedSummaryEn : doc.extractedSummary}
             </p>
+            <label className="block text-xs font-semibold text-[#334155]">
+              <span className="block mb-1">{t("step1.officerNote")}</span>
+              <textarea rows={2} maxLength={1000} disabled={!canAct || saving} value={doc.officerNote}
+                onChange={(event) => onDocumentChange(doc.id, { officerNote: event.target.value })}
+                className="w-full p-2 rounded-lg border border-[#D4CFC4] bg-white disabled:opacity-70 text-sm" />
+            </label>
           </div>
         ))}
       </div>

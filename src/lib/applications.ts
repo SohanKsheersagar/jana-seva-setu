@@ -3,14 +3,10 @@ import { prisma } from "@/lib/prisma";
 import {
   AIAssistResult,
   ApplicationDTO,
-  CertificateType,
   WorkflowStep,
 } from "@/types/application";
-import {
-  buildDynamicChecklistTemplates,
-  CERTIFICATE_META,
-} from "@/lib/constants";
 import { ensureDatabaseSeeded } from "@/lib/seedData";
+import { cleanServiceFields } from "@/lib/fieldReport";
 import { transliterateToEn } from "@/lib/localeDisplay";
 
 type ApplicationWithRelations = Application & {
@@ -25,7 +21,7 @@ export function toApplicationDTO(
     id: row.id,
     rdNumber: row.rdNumber,
     sakalaId: row.sakalaId,
-    certificateType: row.certificateType as CertificateType,
+    certificateType: row.certificateType,
     applicantName: row.applicantName,
     applicantNameEn: transliterateToEn(row.applicantName),
     fatherOrSpouseName: row.fatherOrSpouseName,
@@ -71,6 +67,7 @@ export function toApplicationDTO(
     step2FieldReport: row.step2FieldReport,
     step2ObservedIncome: row.step2ObservedIncome,
     step2ObservedStatus: row.step2ObservedStatus,
+    step2ServiceFields: cleanServiceFields(row.certificateType, row.step2ServiceFields),
     step2AiCrossCheck:
       (row.step2AiCrossCheck as unknown as AIAssistResult) || null,
     step2CheckedAt: row.step2CheckedAt ? row.step2CheckedAt.toISOString() : null,
@@ -79,7 +76,7 @@ export function toApplicationDTO(
     step3OfficerName: row.step3OfficerName,
     step3Decision: row.step3Decision,
     step3IssuedCertNo: row.step3IssuedCertNo,
-    step3NoticeDraft: row.step3NoticeDraft,
+    step3NoticeDraft: row.status === "PENDING" ? "" : row.step3NoticeDraft,
     step3DecisionNotes: row.step3DecisionNotes,
     step3AiBrief: (row.step3AiBrief as unknown as AIAssistResult) || null,
     step3DecidedAt: row.step3DecidedAt ? row.step3DecidedAt.toISOString() : null,
@@ -142,115 +139,4 @@ export async function getApplicationById(
     },
   });
   return row ? toApplicationDTO(row) : null;
-}
-
-export interface CreateApplicationPayload {
-  certificateType: CertificateType;
-  applicantName: string;
-  fatherOrSpouseName: string;
-  mobile: string;
-  aadhaarLast4: string;
-  rationCardNo: string;
-  village: string;
-  hobli: string;
-  taluk: string;
-  district: string;
-  declaredAnnualIncome: number;
-  casteCategory?: string;
-  yearsOfResidence?: number;
-  purposeKn: string;
-  purposeEn?: string;
-}
-
-export async function createNewApplication(
-  input: CreateApplicationPayload,
-  actor?: { id: string; nameKn: string; role: string; roleKn: string }
-): Promise<ApplicationDTO> {
-  await ensureDatabaseSeeded();
-  const meta = CERTIFICATE_META[input.certificateType];
-  const randSuffix = Math.floor(100000000 + Math.random() * 899999999);
-  const rdNumber = `RD0038${String(randSuffix).slice(0, 9)}`;
-  const sakalaId = `SAK-KA-2026-${Math.floor(10000 + Math.random() * 89999)}`;
-  const dueDate = new Date();
-  dueDate.setDate(dueDate.getDate() + meta.slaDays);
-
-  const templates = buildDynamicChecklistTemplates(input.certificateType);
-  const docsToCreate = templates.map((tpl, idx) => ({
-    docKey: tpl.docKey,
-    nameKn: tpl.nameKn,
-    nameEn: tpl.nameEn,
-    maskedRef: tpl.placeholderRef({
-      rationCardNo: input.rationCardNo || "KA-BPL-202601",
-      aadhaarLast4: input.aadhaarLast4 || "1234",
-    }),
-    extractedSummary: tpl.defaultSummaryKn({
-      applicantName: input.applicantName,
-      village: input.village,
-      taluk: input.taluk,
-      declaredAnnualIncome: input.declaredAnnualIncome,
-      casteCategory: input.casteCategory,
-      yearsOfResidence: input.yearsOfResidence,
-    }),
-    extractedSummaryEn: tpl.defaultSummaryEn({
-      applicantName: input.applicantName,
-      village: input.village,
-      taluk: input.taluk,
-      declaredAnnualIncome: input.declaredAnnualIncome,
-      casteCategory: input.casteCategory,
-      yearsOfResidence: input.yearsOfResidence,
-    }),
-    status: "PENDING" as const,
-    sortOrder: idx + 1,
-  }));
-
-  const created = await prisma.application.create({
-    data: {
-      rdNumber,
-      sakalaId,
-      certificateType: input.certificateType,
-      applicantName: input.applicantName,
-      fatherOrSpouseName: input.fatherOrSpouseName || "ನಮೂದಿಸಲಾಗಿಲ್ಲ",
-      mobile: input.mobile || "9845000000",
-      aadhaarMasked: `XXXX-XXXX-${input.aadhaarLast4 || "1234"}`,
-      rationCardNo: input.rationCardNo || "KA-RC-2026-101",
-      village: input.village,
-      hobli: input.hobli || input.village,
-      taluk: input.taluk,
-      district: input.district,
-      declaredAnnualIncome: Number(input.declaredAnnualIncome) || 120000,
-      casteCategory: input.casteCategory || null,
-      yearsOfResidence: input.yearsOfResidence || null,
-      purposeKn: input.purposeKn || "ಸರ್ಕಾರಿ ಸೇವೆ",
-      purposeEn: input.purposeEn || "Government Service",
-      slaDaysTotal: meta.slaDays,
-      dueDate,
-      daysRemaining: meta.slaDays,
-      priorityNoteKn: "ಹೊಸ ಅರ್ಜಿ — ಹಂತ 1 ದಾಖಲೆ ಪರಿಶೀಲನೆ ಬಾಕಿ",
-      priorityNoteEn: "New application — Step 1 document scrutiny pending",
-      currentStep: 1,
-      status: "PENDING",
-      step2LocationTag: `${input.village}, ${input.taluk}`,
-      documents: { create: docsToCreate },
-      auditLogs: {
-        create: {
-          userId: actor?.id,
-          actorName: actor?.nameKn || "ಅಟಲ್‌ಜಿ ಜನಸ್ನೇಹಿ ಕೇಂದ್ರ",
-          actorRole: actor?.role || "CITIZEN_DESK",
-          actorRoleKn: actor?.roleKn || "ನಾಡಕಚೇರಿ ಸ್ವೀಕೃತಿ ಕೇಂದ್ರ",
-          step: 1,
-          actionType: "SUBMITTED",
-          actionKn: "ಹೊಸ ಅರ್ಜಿ ದಾಖಲಾಗಿದೆ",
-          actionEn: "New Application Registered",
-          details: `${rdNumber} (${meta.kn}) ಅರ್ಜಿಯನ್ನು ${meta.slaDays} ದಿನಗಳ ಸಕಾಲ SLA ಅಡಿಯಲ್ಲಿ ದಾಖಲಿಸಲಾಗಿದೆ.`,
-          aiAssisted: false,
-        },
-      },
-    },
-    include: {
-      documents: { orderBy: { sortOrder: "asc" } },
-      auditLogs: { orderBy: { createdAt: "asc" } },
-    },
-  });
-
-  return toApplicationDTO(created);
 }

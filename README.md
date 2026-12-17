@@ -131,3 +131,11 @@ npx prisma db seed
 npm run dev
 ```
 Open [http://localhost:3000](http://localhost:3000).
+
+For an existing database, run `npm run db:push` before deploying this version to add the optional `step2ServiceFields` column.
+
+### Field verification demo
+
+- Enter document references during intake and record per-document notes during scrutiny. The intake form accepts only the last four Aadhaar digits.
+- Dictate in Kannada or Indian English, or type rough notes. The inline formatter fills blank fields and creates an editable Kannada report tailored to the service. The offline formatter recognizes explicit values such as `Witness: Anita`, `Annual income: ₹90,000`, and `Years of residence: 10`.
+- After approval, preview the demo certificate or Mahajar and use the browser’s print dialog to save a PDF. Use synthetic records on the shared demo.

@@ -96,6 +96,7 @@ model Application {
   step2FieldReport    String    @default("")
   step2ObservedIncome Int?
   step2ObservedStatus String    @default("")
+  step2ServiceFields  Json?
   step2AiCrossCheck   Json?
   step2CheckedAt      DateTime?
 
