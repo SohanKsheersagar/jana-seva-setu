@@ -7,7 +7,7 @@ import {
 } from "@/types/application";
 import { ensureDatabaseSeeded } from "@/lib/seedData";
 import { cleanServiceFields } from "@/lib/fieldReport";
-import { transliterateToEn } from "@/lib/localeDisplay";
+import { remainingSlaDays, transliterateToEn } from "@/lib/localeDisplay";
 
 type ApplicationWithRelations = Application & {
   documents: DocumentCheck[];
@@ -17,6 +17,8 @@ type ApplicationWithRelations = Application & {
 export function toApplicationDTO(
   row: ApplicationWithRelations
 ): ApplicationDTO {
+  const decided = row.status === "APPROVED" || row.status === "REJECTED";
+  const slaReference = (decided && row.step3DecidedAt) || new Date();
   return {
     id: row.id,
     rdNumber: row.rdNumber,
@@ -44,7 +46,7 @@ export function toApplicationDTO(
     purposeEn: row.purposeEn,
     slaDaysTotal: row.slaDaysTotal,
     dueDate: row.dueDate.toISOString(),
-    daysRemaining: row.daysRemaining,
+    daysRemaining: remainingSlaDays(row.dueDate, slaReference),
     priorityNoteKn: row.priorityNoteKn,
     priorityNoteEn: row.priorityNoteEn,
     currentStep: Math.min(3, Math.max(1, row.currentStep)) as WorkflowStep,
@@ -122,7 +124,7 @@ export async function listApplications(): Promise<ApplicationDTO[]> {
       documents: { orderBy: { sortOrder: "asc" } },
       auditLogs: { orderBy: { createdAt: "asc" } },
     },
-    orderBy: [{ daysRemaining: "asc" }, { submittedAt: "desc" }],
+    orderBy: [{ dueDate: "asc" }, { submittedAt: "desc" }],
   });
   return rows.map(toApplicationDTO);
 }

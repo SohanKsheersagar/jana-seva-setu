@@ -88,7 +88,14 @@ export function formatDateTime(iso: string, lang: LanguageMode): string {
   }).format(new Date(iso));
 }
 
+export function remainingSlaDays(dueDate: Date, now: Date): number {
+  const milliseconds = dueDate.getTime() - now.getTime();
+  const days = milliseconds / 86_400_000;
+  return days < 0 ? Math.floor(days) : Math.ceil(days);
+}
+
 export function formatSlaDays(daysRemaining: number, lang: LanguageMode): string {
+  if (daysRemaining < 0) return translate(lang, "sla.overdue");
   return translate(lang, daysRemaining === 1 ? "sla.dayLeft" : "sla.daysLeft", {
     days: daysRemaining,
   });

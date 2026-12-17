@@ -11,7 +11,17 @@ import { applyScrutiny } from "../src/lib/workflow/scrutiny";
 import { readVoiceResult } from "../src/components/detail/useKannadaSpeech";
 import { buildFieldReport } from "../src/lib/formatFieldReport";
 import { extractFieldNotes } from "../src/lib/fieldReport";
+import { formatSlaDays, remainingSlaDays } from "../src/lib/localeDisplay";
 import type { ApplicationDTO, CertificateType } from "../src/types/application";
+
+test("SLA priority follows the due date and marks recently expired cases overdue", () => {
+  const due = new Date("2026-12-17T12:00:00Z");
+  assert.equal(remainingSlaDays(due, new Date("2026-12-15T12:00:00Z")), 2);
+  assert.equal(remainingSlaDays(due, new Date("2026-12-17T11:59:59Z")), 1);
+  assert.equal(remainingSlaDays(due, new Date("2026-12-17T12:00:01Z")), -1);
+  assert.equal(formatSlaDays(-1, "en"), "Overdue");
+  assert.equal(formatSlaDays(-1, "kn"), "ಗಡುವು ಮೀರಿದೆ");
+});
 
 test("continuous speech commits each phrase exactly once and exposes interim text", () => {
   const result = (transcript: string, isFinal: boolean) => ({ 0: { transcript }, isFinal });

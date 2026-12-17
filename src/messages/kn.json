@@ -69,6 +69,7 @@
     "stepProgress": "ಹಂತ {step}/3: {label}"
   },
   "sla": {
+    "overdue": "ಗಡುವು ಮೀರಿದೆ",
     "dayLeft": "{days} ದಿನ ಬಾಕಿ",
     "daysLeft": "{days} ದಿನ ಬಾಕಿ",
     "onTrack": "ಸಮಯಬದ್ಧ ({daysText})",

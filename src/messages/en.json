@@ -69,6 +69,7 @@
     "stepProgress": "Step {step}/3: {label}"
   },
   "sla": {
+    "overdue": "Overdue",
     "dayLeft": "{days} day left",
     "daysLeft": "{days} days left",
     "onTrack": "On Track ({daysText})",
